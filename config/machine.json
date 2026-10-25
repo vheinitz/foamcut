@@ -1,5 +1,5 @@
 {
-  "cut_feed": 1000.0,
+  "cut_feed": 100.0,
   "homing": {
     "auto": true,
     "enabled": true,
@@ -23,7 +23,7 @@
       "X": -0.558,
       "Y": 11.0
     },
-    "pulloff": 2.0,
+    "pulloff": 8.0,
     "seek": 150.0,
     "soft_limits": true
   },
@@ -51,10 +51,10 @@
   "tower_gap_measured": true,
   "tower_gap_mm": 615.0,
   "travel_mm": {
-    "U": 213.558,
-    "V": 122.0,
-    "X": 218.558,
-    "Y": 117.0
+    "U": 207.558,
+    "V": 116.0,
+    "X": 212.558,
+    "Y": 111.0
   },
   "warmup_s": 3.0,
   "wire_fixed_tower": 2,

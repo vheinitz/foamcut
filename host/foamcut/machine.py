@@ -93,9 +93,11 @@ class Homing:
         if not self.enabled:
             return {20: 0.0, 22: 0.0}
         # $22 before $20: grbl refuses soft limits (error 10) while homing is off.
-        # $5 stays 0 even for NC switches: grbl-Mega-5X ANDs MIN and MAX inputs
-        # when $5=1 and the unwired MAX inputs would read as "hit". The NC
-        # inversion is compiled in (INVERT_MIN_LIMIT_PIN_MASK, firmware/grbl5x).
+        # $5 stays 0 even for NC switches: the inversion is compiled in, for the
+        # MIN and the MAX half alike (INVERT_<MIN|MAX>_LIMIT_PIN_MASK,
+        # firmware/grbl5x), and both halves read the same pin. $5=1 would make
+        # grbl-Mega-5X AND them instead of ORing them, which changes nothing
+        # here but is one more thing to get wrong.
         out = {22: 1.0, 5: 0.0, 20: 1.0 if self.soft_limits else 0.0,
                23: float(self.DIR_MASK), 24: self.feed, 25: self.seek, 27: self.pulloff}
         for i, a in enumerate(AXES):
