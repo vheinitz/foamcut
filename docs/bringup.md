@@ -296,7 +296,7 @@ am 2026-09-23: 8704 → 17408). Sind die Fehler dagegen nur bei hohem Vorschub
 da, verliert die Achse Schritte, dann ist die Schrittrate zu hoch.
 
 ```bash
-foamcut machine set --steps Y=17408 --steps V=17408   # neu = alt * befohlen / gemessen
+foamcut machine set --steps Y=2176 --steps V=2176   # neu = alt * befohlen / gemessen
 ```
 
 Der Wert landet in `machine.json` und beim nächsten Verbinden auf dem Board.
@@ -305,6 +305,18 @@ Schrittbudget, `MAX_STEP_HZ`) — `machine set` sagt, worauf es kappt. Wer die
 Geschwindigkeit behalten will, stellt stattdessen den Treiber zurück auf den
 angenommenen Mikroschritt (Jumper MS1/MS2 unter dem Treiber) und lässt den
 alten Wert stehen.
+
+Bei grobem Mikroschritt deckelt irgendwann nicht mehr das Schrittbudget,
+sondern der Motor: 400 Schritte/mm erlauben rechnerisch 3000 mm/min, das sind
+bei 4 mm je Umdrehung 750 min⁻¹, die ein NEMA17 an 12 V nicht bringt. Dann
+wird `max_rate` gemessen statt gerechnet und von Hand gesetzt:
+
+```bash
+foamcut machine set --rate X=900 --rate U=900
+```
+
+`--rate` gewinnt gegen den abgeleiteten Wert, auch im selben Aufruf wie
+`--steps`; über dem Schrittbudget wird es gekappt und sagt es.
 
 ### TMC2209: die Tabelle geht nicht der Reihe nach
 
@@ -331,9 +343,38 @@ immer noch um Größenordnungen feiner als nötig. Bei einem A4988 wäre derselb
 Schritt mit rauerem Lauf bezahlt worden; hier ist er umsonst zu haben.
 
 Und weil V2 und V3 bei gleicher Jumperstellung verschieden belegt sein können,
-gilt die Tabelle pro Modul: X (1600 Schritte/mm) und U (3200) haben mit 4 mm je
-Motorumdrehung dieselbe Mechanik, laufen aber auf 1/32 bzw. 1/64. Nach jedem
-Umstecken deshalb Achse für Achse den Lineal-Test.
+gilt die Tabelle pro Modul: X und U haben mit 4 mm je Motorumdrehung dieselbe
+Mechanik, liefen bei gleicher Jumperstellung aber auf 1/32 (1600 Schritte/mm)
+bzw. 1/64 (3200). Nach jedem Umstecken deshalb Achse für Achse den Lineal-Test.
+
+Ohne Jumper verschwindet diese Unsicherheit: beide Eingänge offen ist in jeder
+Belegung 1/8. Dass X und U danach denselben Wert haben müssen (400), ist der
+Gegencheck — kommen zwei verschiedene heraus, ist die Mechanik nicht gleich
+oder der Lineal-Test schief.
+
+### 2026-10-25: alle Jumper ab, alles auf 1/8
+
+Die Jumper waren verlötet. Beim Entlöten ist der **Motorstecker des E0-Slots
+abgerissen**; Treiber und Motor der V-Achse sitzen jetzt im E1-Slot, der
+Endschalter blieb am Y-MAX-Stecker (er gehört zur Achse, nicht zum Slot). Was
+dafür in der Firmware zu ändern war, steht in `docs/gt2560_pinout.md` —
+`cpu_map_gt2560.h` muss neu gebaut und geflasht werden, sonst steppt grbl
+weiter auf den toten Slot.
+
+Mikroschritt jetzt 1/8 auf allen vier Achsen:
+
+| Achse | vorher | Schritte/mm vorher | Schritte/mm jetzt | mm je Umdrehung |
+|---|---|---|---|---|
+| X | 1/32 | 1600 | **400** | 4,0 |
+| U | 1/64 | 3200 | **400** | 4,0 |
+| Y | 1/64 | 17408 | **2176** | 0,735 |
+| V | 1/64 | 17408 | **2176** | 0,735 |
+
+1/8 ist die gröbste Stufe, die ein TMC2209 im Standalone-Betrieb kann. Damit
+ist bei Y/V **551,5 mm/min Schluss** — über die Jumper geht nichts mehr. Wer
+dort schneller schneiden will, muss an die Mechanik (0,735 mm je Umdrehung ist
+sehr fein für eine Achse mit 120 mm Weg) oder den Schnittvorschub auf das
+senken, was alle vier Achsen können.
 
 ### Was die feinen Schritte kosten: breiter Schnitt statt langsamer Schnitt
 
@@ -341,10 +382,10 @@ Das ist keine Kleinigkeit. Die Schrittrate deckelt die Achse hart:
 
 | Y/V-Mikroschritt | Schritte/mm | höchster Vorschub |
 |---|---|---|
-| 1/64 (Stand 24.10.) | 17408 | **68,9 mm/min** |
+| 1/64 (bis 24.10.) | 17408 | **68,9 mm/min** |
 | 1/32 | 8704 | 137,9 |
 | 1/16 | 4352 | 275,7 |
-| 1/8 | 2176 | 551,5 |
+| 1/8 (Stand 25.10.) | 2176 | **551,5** |
 
 grbl sagt dazu nichts: es rechnet jede Bewegung auf ihre langsamste Achse
 herunter und fährt sie einfach länger. Ein `F` für 550 mm/min ist dann ein
@@ -359,8 +400,10 @@ Deshalb rechnet der Host seit 2026-10-24 die Achsgrenzen mit (`contour_moves`
 bekommt die `Machine`): die inverse-Zeit-`F`-Werte und die Schnittzeit stimmen
 mit dem überein, was die Maschine wirklich tut, und `ZU LANGSAM: …` nennt den
 Faktor und die bremsende Achse. Die Warnung ist aber nur eine Warnung — weg
-geht sie erst mit gröberem Mikroschritt an Y/V (oder einem Schnittvorschub,
-den alle vier Achsen können).
+geht sie erst, wenn der Schnittvorschub unter `max_rate` aller vier Achsen
+liegt. Seit 1/8 (25.10.) ist das bei Y/V 551,5 mm/min, und gröber geht der
+Treiber nicht: ein höherer `cut_feed` lässt sich nur noch über die Mechanik
+holen, nicht über Jumper.
 
 ## The feed rate surprise
 

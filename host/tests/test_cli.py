@@ -95,3 +95,30 @@ def test_a_hand_set_rate_is_not_raised_behind_your_back(tmp_path):
     m.save(mpath)
     main(["--machine", str(mpath), "machine", "set", "--steps", "Y=4352"])
     assert Machine.load(mpath).max_rate["Y"] == 40.0
+
+
+def test_rate_is_set_by_hand_where_the_motor_and_not_the_step_budget_decides(tmp_path):
+    # At 400 steps/mm the 20 kHz budget would allow 3000 mm/min - 750 rpm on a
+    # 4 mm/rev drive, which no NEMA17 delivers at 12 V. So the rate has to be
+    # settable by hand, and --steps in the same call must not overrule it.
+    from foamcut.machine import Machine
+    mpath = tmp_path / "machine.json"
+    Machine().save(mpath)
+    assert main(["--machine", str(mpath), "machine", "set",
+                 "--steps", "X=400", "--rate", "X=900"]) == 0
+    m = Machine.load(mpath)
+    assert m.steps_per_mm["X"] == 400.0 and m.max_rate["X"] == 900.0
+    # and it stays hand-set: a later --steps must not pull it to the budget
+    main(["--machine", str(mpath), "machine", "set", "--steps", "X=800"])
+    assert Machine.load(mpath).max_rate["X"] == 900.0
+
+
+def test_a_rate_above_the_step_budget_is_pulled_down(tmp_path, capsys):
+    from foamcut.machine import Machine
+    mpath = tmp_path / "machine.json"
+    Machine().save(mpath)
+    main(["--machine", str(mpath), "machine", "set", "--steps", "Y=2176", "--rate", "Y=5000"])
+    assert "max_rate 5000 -> 551.5" in capsys.readouterr().out
+    assert Machine.load(mpath).max_rate["Y"] == pytest.approx(551.5, abs=0.1)
+    assert main(["--machine", str(mpath), "machine", "set", "--rate", "Y=0"]) == 2
+    assert main(["--machine", str(mpath), "machine", "set", "--rate", "Q=100"]) == 2

@@ -403,11 +403,29 @@ def cmd_machine(args) -> int:
             m.steps_per_mm[a] = float(v)
             if derived:
                 m.max_rate[a] = rate_cap(m.steps_per_mm[a])
+        # ... and after it, so --rate wins over that derived value. Below
+        # roughly 1/16 the step budget stops being the limit: the motor runs
+        # out of torque first, and no calculation knows where. That number
+        # gets measured, not derived.
+        for item in args.rate or []:
+            a, _, v = item.partition("=")
+            a = a.strip().upper()
+            try:
+                if a not in AXES or float(v) <= 0:
+                    raise ValueError
+            except ValueError:
+                print(f"error: --rate erwartet ACHSE=MM/MIN, z.B. X=900 (nicht {item!r})", file=sys.stderr)
+                return 2
+            m.max_rate[a] = float(v)
         if args.kerf is not None:
             if args.kerf < 0:
                 print("error: kerf muss >= 0 sein", file=sys.stderr)
                 return 2
             m.kerf_mm = args.kerf
+        # save() clamps silently; a rate the step budget cannot carry should
+        # be said out loud, not swallowed.
+        for note in m.clamp_rates():
+            print("  " + note)
         m.save(path)
         print(f"gespeichert: {path}")
     print(f"Turmabstand (Drahtaufhaengungen): {m.tower_gap_mm:g} mm"
@@ -831,8 +849,11 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--wire", type=int, help="Heizleistung S 1..255, 0 = GUI-Schieber")
     c.add_argument("--warmup", type=float, help="Aufheizzeit in s vor der ersten Fahrt")
     c.add_argument("--steps", action="append", metavar="ACHSE=WERT",
-                   help="Schritte/mm einer Achse, z.B. --steps Y=17408 (mehrfach moeglich); "
+                   help="Schritte/mm einer Achse, z.B. --steps Y=2176 (mehrfach moeglich); "
                         "neu = alt * befohlen / gemessen")
+    c.add_argument("--rate", action="append", metavar="ACHSE=MM/MIN",
+                   help="hoechster Vorschub einer Achse, z.B. --rate X=900; nur noetig, wenn "
+                        "der Motor vor dem Schrittbudget schlapp macht (grober Mikroschritt)")
     c.set_defaults(func=cmd_machine)
 
     c = sub.add_parser("jogpad", help="keyboard jogging")
