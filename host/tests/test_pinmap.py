@@ -9,8 +9,11 @@ ROOT = Path(__file__).resolve().parents[2]
 HWTEST = ROOT / "firmware" / "hwtest" / "src" / "gt2560_pins.h"
 CPUMAP = ROOT / "firmware" / "grbl5x" / "overlay" / "cpu_map_gt2560.h"
 
-# grbl axis index -> the board slot the hwtest header names it by
-AXIS_SLOT = {0: "X", 1: "Y", 2: "Z", 3: "E0"}
+# grbl axis index -> the board slot the hwtest header names it by.
+# V sat in E0 until 2026-10-25; that slot's motor connector broke off, so
+# driver and motor moved to E1 (the spare). Only the pin map changed - the
+# axis is still grbl axis 3 and still called V.
+AXIS_SLOT = {0: "X", 1: "Y", 2: "Z", 3: "E1"}
 
 
 @pytest.fixture(scope="module")
@@ -115,6 +118,12 @@ def test_no_grbl_output_collides_with_a_stepper_pin(grbl):
         "coolant flood": ("COOLANT_FLOOD_PORT", "COOLANT_FLOOD_BIT"),
         "coolant mist": ("COOLANT_MIST_PORT", "COOLANT_MIST_BIT"),
         "probe": ("PROBE_PORT", "PROBE_BIT"),
+        # M62-M65 live on PORTL, and so does the V axis since the move to E1:
+        # D42/D44/D46 sit between D43 (old V step) and D49 (new one).
+        "digital out 0": ("DIGITAL_OUTPUT_PORT_0", "DIGITAL_OUTPUT_BIT_0"),
+        "digital out 1": ("DIGITAL_OUTPUT_PORT_1", "DIGITAL_OUTPUT_BIT_1"),
+        "digital out 2": ("DIGITAL_OUTPUT_PORT_2", "DIGITAL_OUTPUT_BIT_2"),
+        "digital out 3": ("DIGITAL_OUTPUT_PORT_3", "DIGITAL_OUTPUT_BIT_3"),
     }
     for name, (pk, bk) in others.items():
         pin = pm.read_grbl_pin(grbl, pk, bk)

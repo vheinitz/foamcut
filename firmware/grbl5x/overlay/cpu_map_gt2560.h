@@ -6,8 +6,12 @@
       X  slot -> X   left tower, horizontal
       Y  slot -> Y   left tower, vertical
       Z  slot -> U   right tower, horizontal
-      E0 slot -> V   right tower, vertical
-      E1 slot -> unused (spare driver)
+      E0 slot -> unused, its motor connector broke off 2026-10-25
+      E1 slot -> V   right tower, vertical
+
+  V moved from E0 to E1 on 2026-10-25 (the E0 motor connector tore off while
+  the soldered microstep jumpers were being removed). Driver and motor sit in
+  E1, the limit switch did not move - it hangs on the Y-MAX connector.
 
   This file is included from grbl/cpu_map.h when CPU_MAP_2560_GT2560 is
   defined in config.h. See docs/gt2560_pinout.md for the reasoning behind the
@@ -32,7 +36,7 @@
 #define _PIN(pin) PIN(pin)
 
 // ----------------------------------------------------------------- STEP ----
-// X  D25 = PA3   Y  D31 = PC6   U(Z) D37 = PC0   V(E0) D43 = PL6
+// X  D25 = PA3   Y  D31 = PC6   U(Z) D37 = PC0   V(E1) D49 = PL0
 #define STEP_PORT_0 A
 #define STEP_PORT_1 C
 #define STEP_PORT_2 C
@@ -43,7 +47,7 @@
 #define STEP_BIT_1 6   // Y step  - D31
 #define STEP_BIT_2 0   // U step  - D37 (board Z slot)
 #if N_AXIS > 3
-  #define STEP_BIT_3 6 // V step  - D43 (board E0 slot)
+  #define STEP_BIT_3 0 // V step  - D49 (board E1 slot)
 #endif
 #define _STEP_BIT(i) STEP_BIT_##i
 #define STEP_BIT(i) _STEP_BIT(i)
@@ -53,7 +57,7 @@
 #define STEP_PIN(i) _PIN(STEP_PORT_##i)
 
 // ------------------------------------------------------------ DIRECTION ----
-// X  D23 = PA1   Y  D33 = PC4   U(Z) D39 = PG2   V(E0) D45 = PL4
+// X  D23 = PA1   Y  D33 = PC4   U(Z) D39 = PG2   V(E1) D47 = PL2
 #define DIRECTION_PORT_0 A
 #define DIRECTION_PORT_1 C
 #define DIRECTION_PORT_2 G
@@ -64,7 +68,7 @@
 #define DIRECTION_BIT_1 4   // Y dir - D33
 #define DIRECTION_BIT_2 2   // U dir - D39
 #if N_AXIS > 3
-  #define DIRECTION_BIT_3 4 // V dir - D45
+  #define DIRECTION_BIT_3 2 // V dir - D47
 #endif
 #define _DIRECTION_BIT(i) DIRECTION_BIT_##i
 #define DIRECTION_BIT(i) _DIRECTION_BIT(i)
@@ -74,18 +78,18 @@
 #define DIRECTION_PIN(i) _PIN(DIRECTION_PORT_##i)
 
 // --------------------------------------------------------------- ENABLE ----
-// X  D27 = PA5   Y  D29 = PA7   U(Z) D35 = PC2   V(E0) D41 = PG0
+// X  D27 = PA5   Y  D29 = PA7   U(Z) D35 = PC2   V(E1) D48 = PL1
 #define STEPPER_DISABLE_PORT_0 A
 #define STEPPER_DISABLE_PORT_1 A
 #define STEPPER_DISABLE_PORT_2 C
 #if N_AXIS > 3
-  #define STEPPER_DISABLE_PORT_3 G
+  #define STEPPER_DISABLE_PORT_3 L
 #endif
 #define STEPPER_DISABLE_BIT_0 5   // X enable - D27
 #define STEPPER_DISABLE_BIT_1 7   // Y enable - D29
 #define STEPPER_DISABLE_BIT_2 2   // U enable - D35
 #if N_AXIS > 3
-  #define STEPPER_DISABLE_BIT_3 0 // V enable - D41
+  #define STEPPER_DISABLE_BIT_3 1 // V enable - D48
 #endif
 #define STEPPER_DISABLE_BIT(i) STEPPER_DISABLE_BIT_##i
 #define STEPPER_DISABLE_DDR(i) _DDR(STEPPER_DISABLE_PORT_##i)

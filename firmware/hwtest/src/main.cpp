@@ -36,11 +36,14 @@ static Axis axes[] = {
   { 'X', "X",  PIN_STEP_X,  PIN_DIR_X,  PIN_EN_X,  PIN_X_MIN, PIN_Z_MIN },
   { 'Y', "Y",  PIN_STEP_Y,  PIN_DIR_Y,  PIN_EN_Y,  PIN_X_MAX, PIN_Z_MAX },
   { 'U', "Z",  PIN_STEP_Z,  PIN_DIR_Z,  PIN_EN_Z,  PIN_Y_MIN, PIN_EXP2_7 },
-  { 'V', "E0", PIN_STEP_E0, PIN_DIR_E0, PIN_EN_E0, PIN_Y_MAX, PIN_EXP2_5 },
-  { '-', "E1", PIN_STEP_E1, PIN_DIR_E1, PIN_EN_E1, -1,        -1        },
+  // V sits in E1 since 2026-10-25, the E0 motor connector broke off; the
+  // switch stayed on Y-MAX. The first N_AXES rows are the real axes, so E1
+  // has to come before the dead slot.
+  { 'V', "E1", PIN_STEP_E1, PIN_DIR_E1, PIN_EN_E1, PIN_Y_MAX, PIN_EXP2_5 },
+  { '-', "E0", PIN_STEP_E0, PIN_DIR_E0, PIN_EN_E0, -1,        -1        },
 };
 static const uint8_t N_SLOTS = sizeof(axes) / sizeof(axes[0]);
-static const uint8_t N_AXES  = 4;   // X Y U V; slot 4 (E1) is a spare
+static const uint8_t N_AXES  = 4;   // X Y U V; row 4 (E0) is the dead slot
 
 // ------------------------------------------------------------- run state --
 static uint16_t stepUs      = DEFAULT_STEP_US;

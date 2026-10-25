@@ -24,7 +24,7 @@ five driver slots like this:
 | X | left, horizontal  | X  | D25 / PA3 | D23 / PA1 | D27 / PA5 | D22 / PA0, **X-MIN** connector | D30 / PC7 (Z-MIN) |
 | Y | left, vertical    | Y  | D31 / PC6 | D33 / PC4 | D29 / PA7 | D24 / PA2, **X-MAX** connector | D32 / PC5 (Z-MAX) |
 | U | right, horizontal | Z  | D37 / PC0 | D39 / PG2 | D35 / PC2 | D26 / PA4, **Y-MIN** connector | D38 / PD7 (EXP2-7) |
-| V | right, vertical   | E0 | D43 / PL6 | D45 / PL4 | D41 / PG0 | D28 / PA6, **Y-MAX** connector | D40 / PG1 (EXP2-5) |
+| V | right, vertical   | E1 | D49 / PL0 | D47 / PL2 | D48 / PL1 | D28 / PA6, **Y-MAX** connector | D40 / PG1 (EXP2-5) |
 
 The four switches (normally closed, between S and GND, all at the negative end
 of their axis) were wired to the X and Y connector pairs on 2026-09-18 and the
@@ -34,8 +34,17 @@ pin map follows that: every limit input sits on PORTA.
 running ESP3D talks to grbl when the firmware is built with `SERIAL=esp`,
 see `docs/esp32.md`.
 
-The E1 slot is free. Keep a spare A4988 in it: when one driver dies you can
-move a motor over and change four lines instead of waiting for a delivery.
+**V moved from E0 to E1 on 2026-10-25.** While the soldered microstep jumpers
+were being unsoldered the E0 motor connector tore off the board; driver (a
+TMC2209) and motor went into the E1 slot. The limit switch did not move - it
+hangs on the Y-MAX connector, which belongs to the axis, not to the slot.
+Changed: six `#define`s in `cpu_map_gt2560.h`, one row in the hwtest slot
+table, this table. The E0 slot is dead now, so there is no spare left - a
+fifth driver would need the connector repaired first.
+
+That it cost six lines is the point of keeping the pin map in one file: a
+driver that dies can be moved to a free slot instead of waiting for a
+delivery.
 
 ## Outputs
 
