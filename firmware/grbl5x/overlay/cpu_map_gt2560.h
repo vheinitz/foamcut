@@ -121,20 +121,29 @@
 #define MIN_LIMIT_PIN(i) _PIN(MIN_LIMIT_PORT_##i)
 
 // ------------------------------------------------------------ LIMIT MAX ----
-// Only relevant with LIMITS_TWO_SWITCHES_ON_AXES enabled; nothing is wired
-// there. The remaining inputs are the Z pair, EXP2 pin 7 and EXP2 pin 5. All
-// inputs are pulled up internally, so an unwired input reads "not triggered".
-#define MAX_LIMIT_PORT_0 C
-#define MAX_LIMIT_PORT_1 C
-#define MAX_LIMIT_PORT_2 D
+// There is one switch per axis, so there is nothing for these inputs to read -
+// but grbl reads them anyway. limits_get_state() returns
+// `limit_state_max | limit_state_min` whenever $5=0, with or without
+// LIMITS_TWO_SWITCHES_ON_AXES. Whatever MAX points at is therefore part of the
+// safety chain, and "free" pins are not free: D38 is the SD card detect and
+// D40 is EN1 of the LCD encoder, and an unused header pin hangs on nothing but
+// a 20..50 kOhm internal pull-up next to four steppers.
+//
+// So MAX mirrors MIN, inverted the same way (INVERT_MAX_LIMIT_PIN_MASK in
+// config.h, set by configure.py). Both halves then read the one switch, their
+// OR is that switch, and no foreign pin can report a limit. Enabling
+// LIMITS_TWO_SWITCHES_ON_AXES would need real second switches and new pins.
+#define MAX_LIMIT_PORT_0 A
+#define MAX_LIMIT_PORT_1 A
+#define MAX_LIMIT_PORT_2 A
 #if N_AXIS > 3
-  #define MAX_LIMIT_PORT_3 G
+  #define MAX_LIMIT_PORT_3 A
 #endif
-#define MAX_LIMIT_BIT_0 7   // X max - D30 (Z-MIN connector)   - not fitted
-#define MAX_LIMIT_BIT_1 5   // Y max - D32 (Z-MAX connector)   - not fitted
-#define MAX_LIMIT_BIT_2 7   // U max - D38 (EXP2-7, SD detect) - not fitted
+#define MAX_LIMIT_BIT_0 0   // X max - D22, mirrors X min
+#define MAX_LIMIT_BIT_1 2   // Y max - D24, mirrors Y min
+#define MAX_LIMIT_BIT_2 4   // U max - D26, mirrors U min
 #if N_AXIS > 3
-  #define MAX_LIMIT_BIT_3 1 // V max - D40 (EXP2-5)            - not fitted
+  #define MAX_LIMIT_BIT_3 6 // V max - D28, mirrors V min
 #endif
 #define _MAX_LIMIT_BIT(i) MAX_LIMIT_BIT_##i
 #define MAX_LIMIT_BIT(i) _MAX_LIMIT_BIT(i)

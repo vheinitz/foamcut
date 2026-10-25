@@ -63,10 +63,37 @@ def test_min_limits_follow_the_real_wiring(hw, grbl, axis, hw_key):
     assert got == hw[hw_key]
 
 
-@pytest.mark.parametrize("axis,hw_key", [(0, "PIN_Z_MIN"), (1, "PIN_Z_MAX"), (2, "PIN_EXP2_7"), (3, "PIN_EXP2_5")])
-def test_max_limits_are_the_spare_inputs(hw, grbl, axis, hw_key):
-    got = pm.read_grbl_pin(grbl, f"MAX_LIMIT_PORT_{axis}", f"MAX_LIMIT_BIT_{axis}")
-    assert got == hw[hw_key]
+@pytest.mark.parametrize("axis", range(4))
+def test_max_limits_mirror_the_min_pins(grbl, axis):
+    """With $5=0 grbl returns `limit_state_max | limit_state_min`, so whatever
+    MAX points at joins the safety chain. The spare inputs it used to point at
+    are not spare: D38 is the SD card detect, D40 is EN1 of the LCD encoder,
+    and an unused header pin only has a weak internal pull-up. Mirroring MIN
+    makes the OR read the one switch there is."""
+    mn = pm.read_grbl_pin(grbl, f"MIN_LIMIT_PORT_{axis}", f"MIN_LIMIT_BIT_{axis}")
+    mx = pm.read_grbl_pin(grbl, f"MAX_LIMIT_PORT_{axis}", f"MAX_LIMIT_BIT_{axis}")
+    assert mx == mn, f"axis {axis}: MAX on {pm.name_of(mx)}, MIN on {pm.name_of(mn)}"
+
+
+@pytest.mark.parametrize("hw_key", ["PIN_EXP2_7", "PIN_EXP2_5", "PIN_Z_MIN", "PIN_Z_MAX"])
+def test_no_limit_input_reads_a_pin_with_another_job(hw, grbl, hw_key):
+    """D38/D40 carry SD detect and the LCD encoder; the Z connector pins are
+    free but unwired. None of them may appear as a limit input."""
+    pin = hw[hw_key]
+    for axis in range(4):
+        for half in ("MIN", "MAX"):
+            got = pm.read_grbl_pin(grbl, f"{half}_LIMIT_PORT_{axis}", f"{half}_LIMIT_BIT_{axis}")
+            assert got != pin, f"{half} limit of axis {axis} sits on {hw_key}"
+
+
+def test_both_invert_masks_cover_all_four_axes():
+    """MIN and MAX read the same pin, so they must be inverted the same way -
+    otherwise one half always reports a limit and homing can never clear it."""
+    text = (ROOT / "firmware" / "grbl5x" / "configure.py").read_text()
+    for half in ("MIN", "MAX"):
+        want = (f'"#define INVERT_{half}_LIMIT_PIN_MASK '
+                '((1<<AXIS_1) | (1<<AXIS_2) | (1<<AXIS_3) | (1<<AXIS_4))')
+        assert want in text, f"configure.py does not set INVERT_{half}_LIMIT_PIN_MASK for four axes"
 
 
 def test_all_min_limits_sit_on_port_a(grbl):

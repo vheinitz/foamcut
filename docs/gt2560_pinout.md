@@ -19,16 +19,30 @@ checked against each other by `host/tests/test_pinmap.py`.
 The machine has two independent towers. Their four axes map onto the board's
 five driver slots like this:
 
-| axis | tower | slot | STEP | DIR | EN | MIN limit (fitted) | MAX limit (free) |
+| axis | tower | slot | STEP | DIR | EN | MIN limit (the switch) | MAX limit (mirrors MIN) |
 |------|-------|------|------|-----|----|--------------------|------------------|
-| X | left, horizontal  | X  | D25 / PA3 | D23 / PA1 | D27 / PA5 | D22 / PA0, **X-MIN** connector | D30 / PC7 (Z-MIN) |
-| Y | left, vertical    | Y  | D31 / PC6 | D33 / PC4 | D29 / PA7 | D24 / PA2, **X-MAX** connector | D32 / PC5 (Z-MAX) |
-| U | right, horizontal | Z  | D37 / PC0 | D39 / PG2 | D35 / PC2 | D26 / PA4, **Y-MIN** connector | D38 / PD7 (EXP2-7) |
-| V | right, vertical   | E1 | D49 / PL0 | D47 / PL2 | D48 / PL1 | D28 / PA6, **Y-MAX** connector | D40 / PG1 (EXP2-5) |
+| X | left, horizontal  | X  | D25 / PA3 | D23 / PA1 | D27 / PA5 | D22 / PA0, **X-MIN** connector | D22 / PA0 |
+| Y | left, vertical    | Y  | D31 / PC6 | D33 / PC4 | D29 / PA7 | D24 / PA2, **X-MAX** connector | D24 / PA2 |
+| U | right, horizontal | Z  | D37 / PC0 | D39 / PG2 | D35 / PC2 | D26 / PA4, **Y-MIN** connector | D26 / PA4 |
+| V | right, vertical   | E1 | D49 / PL0 | D47 / PL2 | D48 / PL1 | D28 / PA6, **Y-MAX** connector | D28 / PA6 |
 
 The four switches (normally closed, between S and GND, all at the negative end
 of their axis) were wired to the X and Y connector pairs on 2026-09-18 and the
 pin map follows that: every limit input sits on PORTA.
+
+**Why MAX mirrors MIN (2026-10-25).** There is one switch per axis, so the MAX
+inputs have nothing to read - but grbl reads them regardless:
+`limits_get_state()` returns `limit_state_max | limit_state_min` whenever
+`$5=0`, with or without `LIMITS_TWO_SWITCHES_ON_AXES`. Whatever MAX points at
+is therefore part of the safety chain, and the pins this map used to call
+"free" are not: **D38 is the SD card detect and D40 is EN1 of the LCD
+encoder**, so a card or a display makes that axis report a limit that homing
+can never clear (`ALARM:8`). Even genuinely unwired header pins only hang on a
+20..50 kOhm internal pull-up, a few centimetres from four stepper cables.
+Mirroring MIN removes the question: both halves read the one switch, their OR
+is that switch. It only works because `INVERT_MAX_LIMIT_PIN_MASK` is set for
+all four axes next to the MIN mask - with one mask missing, that half would
+read the switch inverted and every axis would look permanently hit.
 
 **EXP1 pins 1/2 are D18/D19 = TX1/RX1 (UART1).** That is where an ESP32
 running ESP3D talks to grbl when the firmware is built with `SERIAL=esp`,

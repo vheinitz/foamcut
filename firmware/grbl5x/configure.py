@@ -136,11 +136,19 @@ def main(root, serial="usb", hw_limits=False):
            why="hot wire PWM pin comes from cpu_map_gt2560.h")
     # The four switches are normally closed (S to GND, open when hit). grbl's
     # $5 cannot express that here: grbl-Mega-5X ANDs the MIN and MAX inputs
-    # when $5=1, and the unwired MAX inputs would make every axis look hit.
-    # So $5 stays 0 and only the MIN inputs are inverted at compile time.
+    # when $5=1, which with one switch per axis would make every axis look hit.
+    # So $5 stays 0 and the inputs are inverted at compile time.
+    #
+    # With $5=0 grbl ORs MIN and MAX, so the MAX inputs are read whether we
+    # want them or not; cpu_map_gt2560.h therefore points them at the MIN pins.
+    # Both masks must be set, or MAX would read the switch inverted and every
+    # axis would look permanently hit.
     cf.sub("//#define INVERT_MIN_LIMIT_PIN_MASK ((1<<AXIS_1) | (1<<AXIS_2) | (1<<AXIS_3))",
            "#define INVERT_MIN_LIMIT_PIN_MASK ((1<<AXIS_1) | (1<<AXIS_2) | (1<<AXIS_3) | (1<<AXIS_4))  // foamcut: NC switches",
            why="normally closed limit switches on all four MIN inputs")
+    cf.sub("//#define INVERT_MAX_LIMIT_PIN_MASK ((1<<AXIS_1) | (1<<AXIS_2) | (1<<AXIS_3))",
+           "#define INVERT_MAX_LIMIT_PIN_MASK ((1<<AXIS_1) | (1<<AXIS_2) | (1<<AXIS_3) | (1<<AXIS_4))  // foamcut: MAX mirrors MIN",
+           why="MAX inputs mirror the MIN pins, so the OR in limits_get_state is the switch")
 
     # A foam cutter has no Z to lift, so all four axes home together.
     cf.sub_in_block(
