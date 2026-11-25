@@ -198,10 +198,30 @@ def cmd_jog(args) -> int:
     if axis not in AXES:
         print(f"axis must be one of {', '.join(AXES)}", file=sys.stderr)
         return 2
-    g.command(f"$J=G91 G21 {axis}{args.distance:g} F{args.feed:g}")
-    g.wait_idle(timeout=120)
-    print(g.status()["mpos"])
-    g.link.close()
+    try:
+        if args.unlock:
+            # After a reset or a failed reference run grbl sits in Alarm with
+            # MPos 0 - the positive end of its space - so it refuses the jog
+            # (error:8) and, once unlocked, any move in + (soft limits). For a
+            # measuring jog both have to go, and soft limits come back after.
+            g.command("$X")
+            g.command("$20=0")
+        try:
+            g.command(f"$J=G91 G21 {axis}{args.distance:g} F{args.feed:g}")
+            g.wait_idle(timeout=120)
+        finally:
+            if args.unlock:
+                g.command("$20=1")
+        print(g.status()["mpos"])
+    except GrblError as e:
+        if e.code == 8:
+            print(f"error: {e}\n  grbl steht im Alarm (nach Reset oder gescheiterter Referenzfahrt)."
+                  " Mit --unlock entsperrt jog selbst und laesst die Softlimits fuer diese"
+                  " eine Fahrt aus.", file=sys.stderr)
+            return 1
+        raise
+    finally:
+        g.link.close()
     return 0
 
 
@@ -779,6 +799,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("axis")
     c.add_argument("distance", type=float)
     c.add_argument("--feed", type=float, default=300.0)
+    c.add_argument("--unlock", action="store_true",
+                   help="$X und Softlimits fuer diese Fahrt aus - fuer Messfahrten ohne Referenz")
     c.set_defaults(func=cmd_jog)
 
     c = sub.add_parser("wire", help="set hot wire power 0..255")
@@ -938,8 +960,8 @@ def main(argv=None) -> int:
         return 2
     try:
         return args.func(args)
-    except LinkError as e:
-        print(f"error: {e}", file=sys.stderr)
+    except (LinkError, GrblError, GrblAlarm, TimeoutError) as e:
+        print(f"error: {e}", file=sys.stderr)     # a sentence, not a traceback
         return 1
 
 

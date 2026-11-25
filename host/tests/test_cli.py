@@ -161,3 +161,30 @@ def test_a_real_subcommand_still_wins(tmp_path):
     from foamcut.machine import Machine
     mpath = Machine().save(tmp_path / "machine.json")
     assert main(["--machine", str(mpath), "machine", "show"]) == 0
+
+
+def _fake_board(monkeypatch, state):
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent))
+    from fake_grbl import FakeGrblLink
+    link = FakeGrblLink()
+    link.state = state
+    monkeypatch.setattr(cli, "open_link", lambda *a, **k: link)
+    return link
+
+
+def test_jog_in_alarm_says_what_to_do_instead_of_a_traceback(monkeypatch, capsys):
+    link = _fake_board(monkeypatch, "Alarm")
+    assert main(["--port", "fake", "jog", "X", "10", "--feed", "100"]) == 1
+    assert "--unlock" in capsys.readouterr().err
+    assert not any(s.startswith("$X") for s in link.sent)     # nothing unlocked behind your back
+
+
+def test_jog_unlock_measures_and_puts_soft_limits_back(monkeypatch):
+    """The ruler test of 2026-11-25: after a failed reference run grbl is in
+    Alarm with MPos 0, so a plain jog fails twice over."""
+    link = _fake_board(monkeypatch, "Alarm")
+    assert main(["--port", "fake", "jog", "X", "10", "--feed", "100", "--unlock"]) == 0
+    order = [s for s in link.sent if s in ("$X", "$20=0", "$20=1") or s.startswith("$J=")]
+    assert order == ["$X", "$20=0", "$J=G91 G21 X10 F100", "$20=1"]
+    assert link.settings[20] == 1.0

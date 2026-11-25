@@ -55,6 +55,9 @@ class FakeGrblLink:
         elif text.startswith("$") and "=" in text and not text.startswith("$J"):
             k, v = text[1:].split("=")
             self.settings[int(k)] = float(v)
+        elif text.startswith("$J=") and self.state == "Alarm":
+            self._pending.append("error:8")       # grbl: $ command needs Idle
+            return
         elif text.startswith("$J="):
             self._jog(text[3:])
             if getattr(self, "release_on_jog", False):
