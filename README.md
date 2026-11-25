@@ -1,7 +1,7 @@
 # foamcut — GT2560 XYUV hot wire cutter, bring-up project
 
 A test bootstrap for a 4 axis hot wire foam cutter running on a Geeetech
-GT2560. Two independent towers, four axes: **X/Y** on the left tower, **U/V**
+GT2560. Two independent towers, four axes: **X/Y** on the X/Y tower, **U/V**
 on the right. Firmware is [grbl-Mega-5X](https://github.com/fra589/grbl-Mega-5X)
 with a GT2560 pin map written for this project.
 

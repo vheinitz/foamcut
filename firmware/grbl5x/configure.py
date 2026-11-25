@@ -129,9 +129,9 @@ def main(root, serial="usb", hw_limits=False):
     cf.sub("#define N_AXIS_LINEAR 3", "#define N_AXIS_LINEAR 4",
            why="all four axes are linear")
     cf.sub("#define AXIS_3_NAME 'Z'", "#define AXIS_3_NAME 'U'",
-           why="axis 3 is U (right tower, horizontal)")
+           why="axis 3 is U (U/V tower, horizontal)")
     cf.sub("#define AXIS_4_NAME 'A'", "#define AXIS_4_NAME 'V'",
-           why="axis 4 is V (right tower, vertical)")
+           why="axis 4 is V (U/V tower, vertical)")
     cf.sub("#define SPINDLE_PWM_ON_D8", "//#define SPINDLE_PWM_ON_D8",
            why="hot wire PWM pin comes from cpu_map_gt2560.h")
     # The four switches are normally closed (S to GND, open when hit). grbl's

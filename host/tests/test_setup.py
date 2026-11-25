@@ -76,11 +76,11 @@ def test_mapping_repeat_option_drives_the_axis_again():
 
 def test_mapping_reports_the_swap_when_wrong():
     link = FakeGrblLink()
-    # Y slot drives the right tower horizontal, Z slot the left vertical
+    # Y slot drives the U/V tower horizontal, Z slot the left vertical
     w = make(link, [0, 2, 1, 3])
     assert w.phase_mapping() is False
     text = "\n".join(w.con.log)
-    assert "Steckplatz Y " in text and "rechter Turm, waagerecht" in text
+    assert "Steckplatz Y " in text and "U/V-Turm, waagerecht" in text
     assert "umstecken" in text
 
 

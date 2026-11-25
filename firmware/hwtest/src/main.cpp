@@ -22,8 +22,8 @@ static const uint32_t HOTWIRE_TIMEOUT_MS = 10000;
 
 // ------------------------------------------------------------ axis table --
 // Slot = physical driver socket on the board. Axis = foam cutter axis letter.
-// Left tower  = X (horizontal) + Y (vertical)
-// Right tower = U (horizontal) + V (vertical)
+// X/Y tower  = X (horizontal) + Y (vertical)
+// U/V tower = U (horizontal) + V (vertical)
 struct Axis {
   char     letter;
   const char *slot;

@@ -159,8 +159,8 @@ def run(link, auto: bool = False, revs: float = 1.0, step_us: int = 400) -> int:
 
     # -- 4 -------------------------------------------------------------------
     _say(f"\n=== 4. Achsen einzeln, {revs:g} Umdrehung vor und zurueck ===")
-    towers = {"X": "linker Turm, waagerecht", "Y": "linker Turm, senkrecht",
-              "U": "rechter Turm, waagerecht", "V": "rechter Turm, senkrecht"}
+    towers = {"X": "X/Y-Turm, waagerecht", "Y": "X/Y-Turm, senkrecht",
+              "U": "U/V-Turm, waagerecht", "V": "U/V-Turm, senkrecht"}
     for axis in AXES:
         _say(f"\n  --- {axis}  ({towers[axis]}) ---")
         lines = hw.command(f"bounce {axis} {steps}", timeout=steps * step_us * 4e-6 + 30)

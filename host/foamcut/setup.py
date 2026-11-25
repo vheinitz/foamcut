@@ -23,10 +23,10 @@ from .grbl import Grbl, GrblAlarm, GrblError
 from .machine import Machine, rate_cap
 
 MOTIONS = [
-    "linker Turm, waagerecht  (X)",
-    "linker Turm, senkrecht   (Y)",
-    "rechter Turm, waagerecht (U)",
-    "rechter Turm, senkrecht  (V)",
+    "X/Y-Turm, waagerecht  (X)",
+    "X/Y-Turm, senkrecht   (Y)",
+    "U/V-Turm, waagerecht (U)",
+    "U/V-Turm, senkrecht  (V)",
     "nichts hat sich bewegt",
 ]
 REPEAT = "nochmal fahren"

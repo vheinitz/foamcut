@@ -258,7 +258,7 @@ def gen_square(size: float = 50.0, feed: float = 300.0) -> str:
 
 def gen_taper(root: float = 60.0, tip: float = 30.0, height: float = 40.0,
               feed: float = 300.0) -> str:
-    """A tapered block: left tower cuts `root`, right tower cuts `tip`.
+    """A tapered block: X/Y tower cuts `root`, U/V tower cuts `tip`.
 
     This is the test that a 3 axis controller cannot pass. The two towers run
     different distances in the same move, which is the whole point of XYUV.
