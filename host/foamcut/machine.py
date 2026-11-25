@@ -17,6 +17,25 @@ DEFAULT_PATH = Path("config/machine.json")
 SETTINGS_FILE = Path("config/grbl_settings_foamcut.txt")
 
 
+def _merge(base, mine, theirs):
+    """Three-way merge of the plain structures json hands back.
+
+    `base` is what this object read from the file, `mine` is what it holds now,
+    `theirs` is what the file says today. A value this object did not touch
+    keeps whatever is on disk. Without that, a GUI left open for an hour writes
+    its hour old copy over everything that changed meanwhile - which is how a
+    pull-off of 8 mm sat in the file for a month without ever reaching the
+    board (2026-11-25).
+    """
+    if isinstance(mine, dict) and isinstance(theirs, dict):
+        out = dict(theirs)
+        for key, value in mine.items():
+            was = base.get(key) if isinstance(base, dict) else None
+            out[key] = _merge(was, value, theirs[key]) if key in theirs else value
+        return out
+    return mine if mine != base else theirs
+
+
 def parse_settings_file(text: str) -> dict[int, float]:
     """`$n=v` lines of the commented settings file -> {n: v}."""
     out = {}
@@ -186,30 +205,51 @@ class Machine:
 
     # -------------------------------------------------------------- io -----
     def save(self, path: Path | None = None) -> Path:
-        """Write to `path`, else to wherever this machine was loaded from."""
+        """Write to `path`, else to wherever this machine was loaded from.
+
+        Only the fields this object actually changed are written; the rest keep
+        the value the file has now. See `_merge` for why.
+        """
         path = path or getattr(self, "_path", None) or DEFAULT_PATH
         self._path = path
         self.clamp_rates()
         self.apply_homing_travel()
+        data = asdict(self)
+        base = getattr(self, "_loaded", None)
+        if base is not None and path.exists():
+            try:
+                theirs = json.loads(path.read_text())
+            except (OSError, ValueError):     # unreadable or half written - ours stands
+                theirs = None
+            if isinstance(theirs, dict):
+                data = _merge(base, data, theirs)
+                self._adopt(data)             # keep memory and file in step
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(asdict(self), indent=2, sort_keys=True) + "\n")
+        path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        self._loaded = json.loads(json.dumps(data))      # base for the next save
         return path
 
-    @classmethod
-    def load(cls, path: Path = DEFAULT_PATH) -> "Machine":
-        data = json.loads(path.read_text())
-        m = cls()
+    def _adopt(self, data: dict) -> None:
+        """Take over the values of a plain dict, as json hands it back."""
         for key, value in data.items():
             if key == "homing" and isinstance(value, dict):
                 h = Homing()
                 for hk, hv in value.items():
                     if hasattr(h, hk) and hk != "DIR_MASK":
                         setattr(h, hk, hv)
-                m.homing = h
-            elif hasattr(m, key):
-                setattr(m, key, value)
-        m.wire_fixed_tower = 1 if m.wire_fixed_tower == 1 else 2
+                self.homing = h
+            elif hasattr(self, key):
+                setattr(self, key, value)
+        self.wire_fixed_tower = 1 if self.wire_fixed_tower == 1 else 2
+
+    @classmethod
+    def load(cls, path: Path = DEFAULT_PATH) -> "Machine":
+        m = cls()
+        m._adopt(json.loads(path.read_text()))
         m._path = path
+        # The base for save()'s merge: the state as read, before clamping, so a
+        # rate the step budget cannot carry still gets corrected in the file.
+        m._loaded = json.loads(json.dumps(asdict(m)))
         m.clamp_rates()
         m.apply_homing_travel()
         return m
