@@ -348,7 +348,7 @@ Mechanik, liefen bei gleicher Jumperstellung aber auf 1/32 (1600 Schritte/mm)
 bzw. 1/64 (3200). Nach jedem Umstecken deshalb Achse für Achse den Lineal-Test.
 
 Ohne Jumper verschwindet diese Unsicherheit: beide Eingänge offen ist in jeder
-Belegung 1/8. Dass X und U danach denselben Wert haben müssen (400), ist der
+Belegung 1/8. Dass X und U danach denselben Wert haben müssen (800), ist der
 Gegencheck — kommen zwei verschiedene heraus, ist die Mechanik nicht gleich
 oder der Lineal-Test schief.
 
@@ -365,14 +365,29 @@ Mikroschritt jetzt 1/8 auf allen vier Achsen:
 
 | Achse | vorher | Schritte/mm vorher | Schritte/mm jetzt | mm je Umdrehung |
 |---|---|---|---|---|
-| X | 1/32 | 1600 | **400** | 4,0 |
-| U | 1/64 | 3200 | **400** | 4,0 |
-| Y | 1/64 | 17408 | **2176** | 0,735 |
-| V | 1/64 | 17408 | **2176** | 0,735 |
+| X | 1/16 | 1600 | **800** | 2,0 (T8x2) |
+| U | 1/32 | 3200 | **800** | 2,0 (T8x2) |
+| Y | 1/32 | 17408 | **4352** | 0,37 |
+| V | 1/32 | 17408 | **4352** | 0,37 |
+
+**Korrektur 2026-11-25.** Bis heute standen hier 400/2176 mit 4,0 bzw.
+0,735 mm je Umdrehung - Faktor 2 falsch, auf allen vier Achsen. Am 24.10.
+wurde die Mikroschritt-Stellung aus der Annahme "4 mm je Umdrehung"
+abgeleitet; gemessen und auf der Spindel benannt ist aber **T8x2 = 2,0 mm**
+(`config/grbl_settings_foamcut.txt`, Messung vom 12.09.). Damit lief X auf
+1/16, nicht 1/32, und der Schritt nach 1/8 ist ÷2, nicht ÷4. Für Y/V gilt
+dasselbe: 17408 war 1/32 bei 0,37 mm je Umdrehung (die Verdopplung
+8704 → 17408 vom 23.09.), nicht 1/64. Mit 400/2176 fuhr jede Achse die
+halbe befohlene Strecke. Gefunden von einem zweiten Agenten (Pi), nachdem
+der Nutzer schrieb: „analysiere PI-agent ... entweder du findest daraus
+einen Fehler oder widerlegst es". Y/V bleibt bis zum Lineal-Test die
+unsicherere Zahl, weil dort keine Spindelbezeichnung den Wert festlegt.
 
 1/8 ist die gröbste Stufe, die ein TMC2209 im Standalone-Betrieb kann. Damit
-ist bei Y/V **551,5 mm/min Schluss** — über die Jumper geht nichts mehr. Wer
-dort schneller schneiden will, muss an die Mechanik (0,735 mm je Umdrehung ist
+ist bei Y/V **275,7 mm/min Schluss** (korrigiert 25.11., vorher irrtümlich
+551,5) — über die Jumper geht nichts mehr. Das ist immer noch das Vierfache
+der 68,9 mm/min von vorher. Wer dort schneller schneiden will, muss an die
+Mechanik (0,37 mm je Umdrehung ist
 sehr fein für eine Achse mit 120 mm Weg) oder den Schnittvorschub auf das
 senken, was alle vier Achsen können.
 
@@ -385,7 +400,7 @@ Das ist keine Kleinigkeit. Die Schrittrate deckelt die Achse hart:
 | 1/64 (bis 24.10.) | 17408 | **68,9 mm/min** |
 | 1/32 | 8704 | 137,9 |
 | 1/16 | 4352 | 275,7 |
-| 1/8 (Stand 25.10.) | 2176 | **551,5** |
+| 1/8 (Stand 25.10., korrigiert 25.11.) | 4352 | **275,7** |
 
 grbl sagt dazu nichts: es rechnet jede Bewegung auf ihre langsamste Achse
 herunter und fährt sie einfach länger. Ein `F` für 550 mm/min ist dann ein
