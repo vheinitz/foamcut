@@ -17,14 +17,29 @@ checked against each other by `host/tests/test_pinmap.py`.
 ## Axis assignment
 
 The machine has two independent towers. Their four axes map onto the board's
-five driver slots like this:
+five driver slots like this.
+
+**The extruder slots get counted both ways - say which, or say the pins.**
+This document and the code use Marlin's names, counting from zero, because
+every pin number here comes from
+`Marlin/src/pins/mega/pins_GT2560_REV_A.h`:
+
+| counted from zero (here, and in the code) | counted from one |
+|---|---|
+| `E0` - first extruder slot, D43/D45/D41 | `E1` |
+| `E1` - second extruder slot, D49/D47/D48 | `E2` |
+
+V sits in the **second** extruder slot: `E0` holds nothing since its motor
+connector broke off. On 2026-11-25 the two ways of counting looked for an
+afternoon like a wrong pin map, which is why the pins are repeated above.
+
 
 | axis | tower | slot | STEP | DIR | EN | MIN limit (the switch) | MAX limit (mirrors MIN) |
 |------|-------|------|------|-----|----|--------------------|------------------|
 | X | left, horizontal  | X  | D25 / PA3 | D23 / PA1 | D27 / PA5 | D22 / PA0, **X-MIN** connector | D22 / PA0 |
 | Y | left, vertical    | Y  | D31 / PC6 | D33 / PC4 | D29 / PA7 | D24 / PA2, **X-MAX** connector | D24 / PA2 |
 | U | right, horizontal | Z  | D37 / PC0 | D39 / PG2 | D35 / PC2 | D26 / PA4, **Y-MIN** connector | D26 / PA4 |
-| V | right, vertical   | E1 | D49 / PL0 | D47 / PL2 | D48 / PL1 | D28 / PA6, **Y-MAX** connector | D28 / PA6 |
+| V | right, vertical   | E1 (board `E2`) | D49 / PL0 | D47 / PL2 | D48 / PL1 | D28 / PA6, **Y-MAX** connector | D28 / PA6 |
 
 The four switches (normally closed, between S and GND, all at the negative end
 of their axis) were wired to the X and Y connector pairs on 2026-09-18 and the
@@ -48,7 +63,8 @@ read the switch inverted and every axis would look permanently hit.
 running ESP3D talks to grbl when the firmware is built with `SERIAL=esp`,
 see `docs/esp32.md`.
 
-**V moved from E0 to E1 on 2026-10-25.** While the soldered microstep jumpers
+**V moved from E0 to E1 on 2026-10-25** - on the board, from the slot printed
+`E1` to the one printed `E2`. While the soldered microstep jumpers
 were being unsoldered the E0 motor connector tore off the board; driver (a
 TMC2209) and motor went into the E1 slot. The limit switch did not move - it
 hangs on the Y-MAX connector, which belongs to the axis, not to the slot.

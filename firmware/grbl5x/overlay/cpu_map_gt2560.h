@@ -2,16 +2,24 @@
   cpu_map_gt2560.h - Geeetech GT2560 Rev.A / Rev.A+ pin map for grbl-Mega-5X,
   wired as a 4 axis XYUV hot wire foam cutter.
 
-  Axis assignment (board silkscreen slot -> foam cutter axis):
-      X  slot -> X   left tower, horizontal
-      Y  slot -> Y   left tower, vertical
-      Z  slot -> U   right tower, horizontal
-      E0 slot -> unused, its motor connector broke off 2026-10-25
-      E1 slot -> V   right tower, vertical
+  CAREFUL: the extruder slots get counted both ways. The names below are
+  Marlin's, counted from zero, because that is where every pin number in this
+  file comes from - E0 is the first extruder slot, E1 the second. Counted from
+  one those same slots are "E1" and "E2". Mixing the two up cost an afternoon
+  on 2026-11-25, so the pins are spelled out in every comment.
 
-  V moved from E0 to E1 on 2026-10-25 (the E0 motor connector tore off while
+  Axis assignment (slot -> foam cutter axis):
+      X  slot   -> X   left tower, horizontal
+      Y  slot   -> Y   left tower, vertical
+      Z  slot   -> U   right tower, horizontal
+      E0 slot   -> unused, its motor connector broke off 2026-10-25
+      E1 slot   -> V   right tower, vertical   (the second extruder slot)
+
+  V moved from E0 to E1 on 2026-10-25 - on the board, from "E1" to "E2" (the
+  E0 motor connector tore off while
   the soldered microstep jumpers were being removed). Driver and motor sit in
-  E1, the limit switch did not move - it hangs on the Y-MAX connector.
+  the last slot, the limit switch did not move - it hangs on the Y-MAX
+  connector.
 
   This file is included from grbl/cpu_map.h when CPU_MAP_2560_GT2560 is
   defined in config.h. See docs/gt2560_pinout.md for the reasoning behind the
@@ -47,7 +55,7 @@
 #define STEP_BIT_1 6   // Y step  - D31
 #define STEP_BIT_2 0   // U step  - D37 (board Z slot)
 #if N_AXIS > 3
-  #define STEP_BIT_3 0 // V step  - D49 (board E1 slot)
+  #define STEP_BIT_3 0 // V step  - D49 (E1, 2nd extruder slot)
 #endif
 #define _STEP_BIT(i) STEP_BIT_##i
 #define STEP_BIT(i) _STEP_BIT(i)

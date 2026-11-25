@@ -58,5 +58,5 @@
   },
   "warmup_s": 3.0,
   "wire_fixed_tower": 2,
-  "wire_power": 1
+  "wire_power": 40
 }
