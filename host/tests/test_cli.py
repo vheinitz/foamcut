@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from foamcut import cli
 from foamcut.cli import main
 
 
@@ -122,3 +123,41 @@ def test_a_rate_above_the_step_budget_is_pulled_down(tmp_path, capsys):
     assert Machine.load(mpath).max_rate["Y"] == pytest.approx(551.5, abs=0.1)
     assert main(["--machine", str(mpath), "machine", "set", "--rate", "Y=0"]) == 2
     assert main(["--machine", str(mpath), "machine", "set", "--rate", "Q=100"]) == 2
+
+
+def _catch_gui(monkeypatch):
+    """Replace cmd_gui with a stub and hand back where its args land.
+
+    build_parser() resolves the name `cmd_gui` when it runs, which is inside
+    main(), so patching the module attribute beforehand is enough.
+    """
+    seen = {}
+
+    def stub(args):
+        seen["args"] = args
+        return 0
+
+    monkeypatch.setattr(cli, "cmd_gui", stub)
+    return seen
+
+
+def test_bare_foamcut_starts_the_gui(monkeypatch):
+    """The GUI is the application; the subcommands are its toolbox. Bare
+    `foamcut` used to print a usage error instead."""
+    seen = _catch_gui(monkeypatch)
+    assert main([]) == 0
+    assert seen["args"].cmd == "gui"
+    assert seen["args"].tk is False
+
+
+def test_the_global_options_survive_the_fallback(monkeypatch):
+    seen = _catch_gui(monkeypatch)
+    assert main(["--port", "/dev/ttyUSB1", "--baud", "250000"]) == 0
+    assert seen["args"].port == "/dev/ttyUSB1"
+    assert seen["args"].baud == 250000
+
+
+def test_a_real_subcommand_still_wins(tmp_path):
+    from foamcut.machine import Machine
+    mpath = Machine().save(tmp_path / "machine.json")
+    assert main(["--machine", str(mpath), "machine", "show"]) == 0

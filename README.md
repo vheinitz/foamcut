@@ -5,7 +5,7 @@ GT2560. Two independent towers, four axes: **X/Y** on the left tower, **U/V**
 on the right. Firmware is [grbl-Mega-5X](https://github.com/fra589/grbl-Mega-5X)
 with a GT2560 pin map written for this project.
 
-Nothing here needs the machine to exist yet — `make test` runs 340 tests
+Nothing here needs the machine to exist yet — `make test` runs 348 tests
 offline, including a cross-check that the two firmwares' pin maps describe the
 same physical board.
 
@@ -72,6 +72,13 @@ Two ways to run it, both identical:
 pip install --user -e host      # once; then plain `foamcut probe` from anywhere
 ```
 
+Without a subcommand it starts the GUI, which is what you want nine times out
+of ten:
+
+```bash
+./foamcut                       # same as ./foamcut gui
+```
+
 ```
 foamcut check FILE          validate G-code offline: unsupported codes, missing
                        feeds, Z words on an XYUV machine, extents, run time,
@@ -84,7 +91,8 @@ foamcut homing show|set     limit switch config: NO/NC, pull-off, per-axis offse
                        and length (typed, not driven); saved in machine.json
 foamcut jogpad              keyboard jogging
 foamcut gui                 mouse jog pad, reference/travel buttons, hot wire,
-                       load + play a G-code file with pause/stop
+                       load + play a G-code file with pause/stop.
+                       The default: plain `foamcut` starts this
 foamcut sim FILE       both carriage paths drawn turtle-style, no hardware
                        (also in the GUI: "Simulation" next to Start)
 foamcut wing SPEC.wing      wing panel: root/tip airfoil + chords, panel length,

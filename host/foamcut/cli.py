@@ -735,7 +735,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--baud", type=int, default=115200)
     p.add_argument("--machine", default=str(MACHINE_PATH),
                    help=f"machine description (default {MACHINE_PATH})")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    # Not required: without a subcommand main() falls back to the GUI.
+    sub = p.add_subparsers(dest="cmd")
 
     fmt_help = "axis letters of the file: auto, XYUV, XYAZ (hotwireairfoil), XYZA"
 
@@ -923,7 +924,15 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
     args = build_parser().parse_args(argv)
+    if args.cmd is None:
+        # The GUI is the application; the subcommands are its toolbox. Bare
+        # `foamcut` used to print a usage error, which is the least useful
+        # thing to tell someone who just wants to cut a wing. Appending works
+        # because every top level option is a flag that precedes the command.
+        args = build_parser().parse_args([*argv, "gui"])
     if args.cmd == "settings" and args.settings_action == "apply" and not args.file:
         print("settings apply needs a file", file=sys.stderr)
         return 2
