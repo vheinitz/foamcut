@@ -69,16 +69,29 @@ class FakeGrblLink:
                     self.wco[a] = float(v)
         elif text == "$X":
             self.state = "Idle"
-        elif text == "$H":
+        elif text == "$H" or (text.startswith("$H") and len(text) == 3):
             if not self.settings.get(22):
                 self._pending.append("error:5")
                 return
-            self.pressed = ""                     # the cycle ends off the switches
+            # grbl's single axis commands use the built in letters, so U is
+            # "$HZ" and V is "$HA" - see homing.HOME_LETTER.
+            letters = {"X": "X", "Y": "Y", "Z": "U", "A": "V"}
+            only = letters.get(text[2:]) if len(text) == 3 else None
+            axes = [only] if only else list(AXES)
+            if set(axes) & set(getattr(self, "fail_home", ())):
+                self._pending.append("ALARM:8")
+                return
+            pressed = getattr(self, "pressed", "")
+            for a in axes:                        # the cycle ends off the switches
+                pressed = pressed.replace(a, "")
+            self.pressed = pressed
             # grbl 1.1: after homing toward the negative end the axis sits at
             # -max_travel + pulloff; toward the positive end at -pulloff.
             pulloff = self.settings.get(27, 1.0)
             mask = int(self.settings.get(23, 0))
             for i, a in enumerate(AXES):
+                if a not in axes:
+                    continue
                 travel = self.settings.get(130 + i, 0.0)
                 self.mpos[a] = (-travel + pulloff) if mask & (1 << i) else -pulloff
             self.homed = True

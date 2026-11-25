@@ -140,7 +140,10 @@ def test_reference_runs_home_after_clearing():
     link.pressed = "X"; link.release_on_jog = True
     g = Grbl(link); g.connect()
     reference(g, m.homing)
-    assert link.homed and link.sent.index("$J=G91 X5 F100") < link.sent.index("$H")
+    # one command per axis, and U/V go out as grbl's built in Z/A
+    homes = [s for s in link.sent if s.startswith("$H")]
+    assert homes == ["$HX", "$HY", "$HZ", "$HA"]
+    assert link.homed and link.sent.index("$J=G91 X5 F100") < link.sent.index("$HX")
 
 
 def test_grbl_settings_keep_dollar5_off_and_homing_before_soft_limits():
