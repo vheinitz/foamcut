@@ -15,10 +15,16 @@ from .machine import Homing
 
 CLEAR_MM = 5.0        # back off this far first when a switch is already pressed
 
-# grbl's single axis homing parser switches on the literal letters X Y Z A B C
-# (system.c), not on the AXIS_n_NAME this build renames axes 3 and 4 to. So U
-# is Z on the wire and V is A, however the status report spells them.
-HOME_LETTER = {"X": "X", "Y": "Y", "U": "Z", "V": "A"}
+# `$H<letter>` takes the axis' CONFIGURED name: grbl builds axis_<letter>_mask
+# from AXIS_n_NAME at startup (main.c), and this build names the axes X Y U V,
+# so axis_U_mask and axis_V_mask are the real ones while axis_Z_mask is 0.
+#
+# Sending the wrong letter does not fail safely. `case 'A'` returns error:3 on a
+# zero mask, but `case 'Z': mc_homing_cycle(axis_Z_mask)` has no such check
+# (system.c), and mc_homing_cycle(0) falls through to "run every HOMING_CYCLE"
+# (motion_control.c) - so `$HZ` silently homes all four towers instead of one.
+# That cost an evening on 2026-11-25; test_homing pins the letters because of it.
+HOME_LETTER = {a: a for a in AXES}
 
 
 def clear_switches(g: Grbl) -> list[str]:

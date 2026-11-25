@@ -73,11 +73,14 @@ class FakeGrblLink:
             if not self.settings.get(22):
                 self._pending.append("error:5")
                 return
-            # grbl's single axis commands use the built in letters, so U is
-            # "$HZ" and V is "$HA" - see homing.HOME_LETTER.
-            letters = {"X": "X", "Y": "Y", "Z": "U", "A": "V"}
-            only = letters.get(text[2:]) if len(text) == 3 else None
-            axes = [only] if only else list(AXES)
+            # `$H<letter>` wants the configured axis name. A letter this build
+            # does not use has a zero mask: 'A'..'C' answer error:3, but 'Z'
+            # falls through to homing every axis (system.c, motion_control.c).
+            letter = text[2:] if len(text) == 3 else ""
+            if letter in ("A", "B", "C"):
+                self._pending.append("error:3")
+                return
+            axes = [letter] if letter in AXES else list(AXES)
             if set(axes) & set(getattr(self, "fail_home", ())):
                 self._pending.append("ALARM:8")
                 return

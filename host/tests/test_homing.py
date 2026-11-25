@@ -140,9 +140,11 @@ def test_reference_runs_home_after_clearing():
     link.pressed = "X"; link.release_on_jog = True
     g = Grbl(link); g.connect()
     reference(g, m.homing)
-    # one command per axis, and U/V go out as grbl's built in Z/A
+    # One command per axis, with the axis' own name. Never "$HZ": this build
+    # has no Z, and a zero mask makes grbl home everything (see HOME_LETTER).
     homes = [s for s in link.sent if s.startswith("$H")]
-    assert homes == ["$HX", "$HY", "$HZ", "$HA"]
+    assert homes == ["$HX", "$HY", "$HU", "$HV"]
+    assert "$HZ" not in homes and "$HA" not in homes
     assert link.homed and link.sent.index("$J=G91 X5 F100") < link.sent.index("$HX")
 
 
@@ -150,3 +152,36 @@ def test_grbl_settings_keep_dollar5_off_and_homing_before_soft_limits():
     m = homed_machine()
     s = m.homing.grbl_settings()
     assert s[5] == 0.0 and list(s)[0] == 22 and s[20] == 1.0
+
+
+def test_a_failed_axis_is_named_in_the_message():
+    """The point of homing one axis at a time: `$H` only ever said ALARM:8."""
+    from foamcut.homing import home_axes
+    m = homed_machine()
+    m.homing.pulloff = 8.0
+    link = FakeGrblLink(settings=m.grbl_settings())
+    link.fail_home = {"V"}
+    g = Grbl(link); g.connect()
+    with pytest.raises(RuntimeError, match="Achse V"):
+        home_axes(g, m.homing)
+    try:
+        home_axes(g, m.homing)
+    except RuntimeError as e:
+        assert "8 mm" in str(e)                 # names the pull-off it tried
+    assert [s for s in link.sent if s.startswith("$H")][-1] == "$HV"
+
+
+def test_a_letter_this_build_does_not_use_would_home_everything():
+    """Why HOME_LETTER has to be the configured axis names: grbl's 'Z' case
+    has no zero-mask check, and mc_homing_cycle(0) runs every HOMING_CYCLE.
+    A typo there does not fail, it moves all four towers."""
+    m = homed_machine()
+    link = FakeGrblLink(settings=m.grbl_settings())
+    g = Grbl(link); g.connect()
+    g.command("$HV")
+    moved_one = {a for a in AXES if link.mpos[a] != 0.0}
+    for a in AXES:
+        link.mpos[a] = 0.0
+    g.command("$HZ")                            # no Z on this machine
+    moved_all = {a for a in AXES if link.mpos[a] != 0.0}
+    assert moved_one == {"V"} and moved_all == set(AXES)
