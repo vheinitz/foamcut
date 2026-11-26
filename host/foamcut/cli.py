@@ -13,6 +13,7 @@ from pathlib import Path
 from . import AXES, __version__
 from . import gcode as gc
 from . import hwtest as hwt
+from . import step_gui
 from . import setup as wiz
 from .grbl import Grbl, GrblAlarm, GrblError
 from . import homing as hm
@@ -831,6 +832,10 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--no-guard", action="store_true",
                    help="do not stop on an endstop (none wired)")
     c.set_defaults(func=cmd_bounce)
+
+    c = sub.add_parser("step", help="[nur Erst-Inbetriebnahme, braucht hwtest-Firmware] Schritt-Pendant (Tk) oder Textkonsole")
+    c.add_argument("--text", action="store_true", help="Textkonsole statt Tk-Fenster")
+    c.set_defaults(func=step_gui.main)
 
     c = sub.add_parser("setup", help="measure the machine (grbl): mapping, scale, direction, reference, travel")
     c.add_argument("--phases", nargs="+", default=["mapping", "scale", "direction", "reference", "travel"],

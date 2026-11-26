@@ -49,31 +49,23 @@ $32=0        # laser mode off. Setting $32=1 scales wire power with feed rate,
              # which reduces kerf in corners - try it once cutting works.
 
 # --- steps per mm ---------------------------------------------------------
-# Measured 2026-09-12:
-#   horizontal NEMA17, T8x2:  20 mm at 2560 -> 32 mm      => 1600  (2.0 mm/rev)
-#   vertical   NEMA14 screw:  20 mm at 2560 -> ~5.9 mm, then
-#                             20 mm at 10240 -> 17 mm     => 8704  (0.37 mm/rev)
-# TMC2208/2209 standalone, MS1+MS2 jumpered = 1/16, 3200 steps/rev.
-# Directions: +X/+U = forward (origin at the back) as wired; +Y/+V = up needs $3=10.
-$100=1600.0  # X  tower 1, horizontal
-$101=8704.0  # Y  tower 1, vertical
-$102=1600.0  # U  tower 2, horizontal
-$103=8704.0  # V  tower 2, vertical
+# Verifiziert 2026-11-25 per hwtest (1600 Pulse = 1 Umdrehung, alle Achsen):
+#   Treiber TMC2209 standalone, kein Jumper = 1/8 (MS1/MS2 ueber 160k auf GND).
+#   horizontal T8  = 8,0 mm/U  -> 1600/8  = 200 Schritte/mm
+#   vertikal   M6  = 1,0 mm/U  -> 1600/1  = 1600 Schritte/mm
+# Richtungen: +X/+U = vorne, +Y/+V = oben braucht $3=10 (Y/V invertiert).
+$100=200.0   # X  horizontal
+$101=1600.0  # Y  vertikal
+$102=200.0   # U  horizontal
+$103=1600.0  # V  vertikal
 
 # --- max rate, mm/min -----------------------------------------------------
-# The limit is grbl's stepper interrupt on the ATmega2560. Measured on this
-# machine 2026-09-13: 24 kHz runs, 30 kHz (1125 mm/min on X) locks the MCU
-# up mid-move - it stops answering until the port is reopened (DTR reset).
-# Budget is 20 kHz (MAX_STEP_HZ in machine.py); the GUI derives these from
-# steps/mm and clamps anything higher:
-#   horizontal 20000 / 1600 = 12.5 mm/s = 750 mm/min
-#   vertical   20000 / 8704 =  2.3 mm/s = 138 mm/min
-# grbl scales any move down to respect these, so a mostly vertical move is
-# simply slower. Foam is cut at 100-500 mm/min anyway.
-$110=750.0
-$111=137.9
-$112=750.0
-$113=137.9
+# Gewaehlt 25.11.: 1 cm/s = 600 mm/min auf allen Achsen (Sicherheitsabstand
+# zum 20-kHz-Schrittbudget bzw. Motor-Limit).
+$110=600.0
+$111=600.0
+$112=600.0
+$113=600.0
 
 # --- acceleration, mm/s^2 -------------------------------------------------
 $120=200.0

@@ -32,7 +32,7 @@ class MainWindow(QMainWindow):
         self.machine_path = machine_path
         self.machine = Machine.load_or_none(machine_path) or Machine()
         self.state = state or UiState()
-        self.model = JogModel(self.machine, feed_h=self.machine.jog_feed or 1e9, feed_v=1e9)
+        self.model = JogModel(self.machine, feed_h=self.machine.jog_feed or 1e9, feed_v=self.machine.jog_feed_v or 1e9)
         self.worker: GrblWorker | None = None
         self.baud = baud
         self.mpos = {a: 0.0 for a in AXES}; self.wco = {a: 0.0 for a in AXES}
@@ -224,6 +224,7 @@ class MainWindow(QMainWindow):
         if self.worker:
             self.worker.submit("line", "M5"); self.worker.stop()
         self.machine.jog_feed = self.model.feed_h
+        self.machine.jog_feed_v = self.model.feed_v
         self.machine.wire_power = self.machine_page.power.value()
         self.machine.save(self.machine_path)
         self.state.set("size", (self.width(), self.height()))

@@ -137,6 +137,7 @@ class Machine:
     wire_fixed_tower: int = 2          # 1 = X/Y, 2 = U/V
     homing: Homing = field(default_factory=Homing)
     jog_feed: float = 750.0     # horizontal jog; vertical is clamped to max_rate
+    jog_feed_v: float = 0.0     # vertical jog; 0 = use the vertical max_rate
     # cut settings: one set for wings, shapes, batches and the free cut. They
     # belong to wire, foam and temperature, not to the part.
     cut_feed: float = 300.0     # mm/min, referred to the faster of the two cut planes

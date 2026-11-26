@@ -1,14 +1,14 @@
 {
-  "cut_feed": 100.0,
+  "cut_feed": 200.0,
   "homing": {
     "auto": true,
     "enabled": true,
-    "feed": 40.0,
+    "feed": 50.0,
     "home_mpos": {
-      "U": -218.0,
-      "V": -128.0,
-      "X": -218.0,
-      "Y": -128.0
+      "U": -212.0,
+      "V": -122.0,
+      "X": -212.0,
+      "Y": -122.0
     },
     "invert_switch": true,
     "length_mm": {
@@ -18,13 +18,13 @@
       "Y": 130.0
     },
     "offset_mm": {
-      "U": 6.0,
-      "V": 6.0,
-      "X": 6.0,
-      "Y": 6.0
+      "U": -5.0,
+      "V": -3.3,
+      "X": -6.0,
+      "Y": 4.0
     },
-    "pulloff": 8.0,
-    "seek": 150.0,
+    "pulloff": 2.0,
+    "seek": 160.0,
     "soft_limits": true
   },
   "invert_dir": {
@@ -33,28 +33,29 @@
     "X": false,
     "Y": true
   },
-  "jog_feed": 375.0,
+  "jog_feed": 200.0,
+  "jog_feed_v": 0.0,
   "kerf_mm": 1.0,
   "max_rate": {
-    "U": 750.0,
-    "V": 275.7,
-    "X": 750.0,
-    "Y": 275.7
+    "U": 600.0,
+    "V": 600.0,
+    "X": 600.0,
+    "Y": 600.0
   },
   "notes": "",
   "steps_per_mm": {
-    "U": 800.0,
-    "V": 4352.0,
-    "X": 800.0,
-    "Y": 4352.0
+    "U": 200.0,
+    "V": 1600.0,
+    "X": 200.0,
+    "Y": 1600.0
   },
   "tower_gap_measured": true,
   "tower_gap_mm": 615.0,
   "travel_mm": {
-    "U": 206.0,
-    "V": 116.0,
-    "X": 206.0,
-    "Y": 116.0
+    "U": 223.0,
+    "V": 131.3,
+    "X": 224.0,
+    "Y": 124.0
   },
   "warmup_s": 3.0,
   "wire_fixed_tower": 2,
