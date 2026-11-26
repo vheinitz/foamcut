@@ -185,3 +185,31 @@ def test_a_letter_this_build_does_not_use_would_home_everything():
     g.command("$HZ")                            # no Z on this machine
     moved_all = {a for a in AXES if link.mpos[a] != 0.0}
     assert moved_one == {"V"} and moved_all == set(AXES)
+
+
+def test_pulloff_change_keeps_the_work_origin_in_place():
+    """2026-11-26: offsets taken at pull-off 8, pull-off set to 2 -> origin behind the switch."""
+    from foamcut.machine import Homing
+    h = Homing(enabled=True, pulloff=8.0,
+               offset_mm={"X": -6.0, "Y": 4.0, "U": -5.0, "V": -3.3},
+               length_mm={"X": 220.0, "Y": 130.0, "U": 220.0, "V": 130.0})
+    before = h.work_origin({a: -h.length_mm[a] + h.pulloff for a in AXES})
+    h.set_pulloff(2.0)
+    after = h.work_origin({a: -h.length_mm[a] + h.pulloff for a in AXES})
+    assert after == pytest.approx(before)
+    assert h.offset_mm == {"X": 0.0, "Y": 10.0, "U": 1.0, "V": 2.7}
+    assert h.origin_behind_switch() == []
+
+
+def test_origin_behind_switch_is_reported():
+    from foamcut.machine import Homing
+    h = Homing(pulloff=2.0, offset_mm={"X": -6.0, "Y": 4.0, "U": -2.0, "V": -3.3})
+    assert h.origin_behind_switch() == ["X", "V"]
+
+
+def test_typed_offset_is_not_shifted():
+    from foamcut.machine import Homing
+    h = Homing(pulloff=8.0, offset_mm={"X": -6.0, "Y": 4.0, "U": -5.0, "V": -3.3})
+    h.offset_mm["Y"] = 1.0
+    h.set_pulloff(2.0, skip=["Y"])
+    assert h.offset_mm["Y"] == 1.0 and h.offset_mm["X"] == 0.0

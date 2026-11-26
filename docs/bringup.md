@@ -174,8 +174,8 @@ Alte `.wing`/`.shape` mit `block_y` werden umgerechnet.
 **U läuft mit 3200 Schritten/mm** (Lineal-Test 16.09.): so steht es in
 `machine.json`; ein Rechteckflügel wurde vorher als Trapez geschnitten, weil U
 nur halb so weit fuhr. Der Grund ist der Mikroschritt, siehe unten — X und U
-haben dieselbe Mechanik (4 mm je Motorumdrehung), laufen aber auf verschiedenen
-Treibermodulen und damit verschieden fein.
+haben dieselbe Mechanik (T8-Spindel, 8 mm Steigung), liefen aber auf verschiedenen
+Treibermodulen und damit verschieden fein. Seit 2026-10-25 stehen alle auf 1/8.
 
 **Nach jedem Einschalten:** `foamcut ref` oder in der GUI „Referenz hier setzen". grbl weiß nach einem Neustart nicht
 mehr, wo es steht — die Referenzecke einmal anfahren, Enter, fertig. Danach
@@ -296,7 +296,7 @@ am 2026-09-23: 8704 → 17408). Sind die Fehler dagegen nur bei hohem Vorschub
 da, verliert die Achse Schritte, dann ist die Schrittrate zu hoch.
 
 ```bash
-foamcut machine set --steps Y=2176 --steps V=2176   # neu = alt * befohlen / gemessen
+foamcut machine set --steps Y=1600 --steps V=1600   # neu = alt * befohlen / gemessen
 ```
 
 Der Wert landet in `machine.json` und beim nächsten Verbinden auf dem Board.
@@ -307,8 +307,8 @@ angenommenen Mikroschritt (Jumper MS1/MS2 unter dem Treiber) und lässt den
 alten Wert stehen.
 
 Bei grobem Mikroschritt deckelt irgendwann nicht mehr das Schrittbudget,
-sondern der Motor: 400 Schritte/mm erlauben rechnerisch 3000 mm/min, das sind
-bei 4 mm je Umdrehung 750 min⁻¹, die ein NEMA17 an 12 V nicht bringt. Dann
+sondern der Motor: 200 Schritte/mm erlauben rechnerisch 6000 mm/min, das sind
+bei 8 mm je Umdrehung 750 min⁻¹, die ein NEMA17 an 12 V nicht bringt. Dann
 wird `max_rate` gemessen statt gerechnet und von Hand gesetzt:
 
 ```bash
@@ -338,17 +338,17 @@ an, aus = 1/4) gilt hier nicht, und 1/32 oder 1/64 kann ein A4988 ohnehin nicht.
 Entscheidend für diese Maschine: der TMC2209 interpoliert intern immer auf 256
 Mikroschritte (MicroPlyer), unabhängig von MS1/MS2. Gröber einstellen kostet
 hier also **keine Laufruhe** — nur die Auflösung der Schrittimpulse sinkt, und
-die ist bei 2176 Schritten/mm (0,46 µm) für einen Draht mit 1 mm Schnittspalt
+die ist bei 200 Schritten/mm (5 µm) für einen Draht mit 1 mm Schnittspalt
 immer noch um Größenordnungen feiner als nötig. Bei einem A4988 wäre derselbe
 Schritt mit rauerem Lauf bezahlt worden; hier ist er umsonst zu haben.
 
 Und weil V2 und V3 bei gleicher Jumperstellung verschieden belegt sein können,
-gilt die Tabelle pro Modul: X und U haben mit 4 mm je Motorumdrehung dieselbe
+gilt die Tabelle pro Modul: X und U haben mit 8 mm je Motorumdrehung dieselbe
 Mechanik, liefen bei gleicher Jumperstellung aber auf 1/32 (1600 Schritte/mm)
 bzw. 1/64 (3200). Nach jedem Umstecken deshalb Achse für Achse den Lineal-Test.
 
 Ohne Jumper verschwindet diese Unsicherheit: beide Eingänge offen ist in jeder
-Belegung 1/8. Dass X und U danach denselben Wert haben müssen (800), ist der
+Belegung 1/8. Dass X und U danach denselben Wert haben müssen (200), ist der
 Gegencheck — kommen zwei verschiedene heraus, ist die Mechanik nicht gleich
 oder der Lineal-Test schief.
 
@@ -361,35 +361,27 @@ dafür in der Firmware zu ändern war, steht in `docs/gt2560_pinout.md` —
 `cpu_map_gt2560.h` muss neu gebaut und geflasht werden, sonst steppt grbl
 weiter auf den toten Slot.
 
-Mikroschritt jetzt 1/8 auf allen vier Achsen:
+Mikroschritt jetzt 1/8 auf allen vier Achsen, 1600 Schritte je Motorumdrehung:
 
-| Achse | vorher | Schritte/mm vorher | Schritte/mm jetzt | mm je Umdrehung |
-|---|---|---|---|---|
-| X | 1/16 | 1600 | **800** | 2,0 (T8x2) |
-| U | 1/32 | 3200 | **800** | 2,0 (T8x2) |
-| Y | 1/32 | 17408 | **4352** | 0,37 |
-| V | 1/32 | 17408 | **4352** | 0,37 |
+| Achse | Spindel | mm je Umdrehung | Schritte/mm |
+|---|---|---|---|
+| X, U | T8 (Teilung 2, viergängig) | 8,0 | **200** |
+| Y, V | M6 | 1,0 | **1600** |
 
-**Korrektur 2026-11-25.** Bis heute standen hier 400/2176 mit 4,0 bzw.
-0,735 mm je Umdrehung - Faktor 2 falsch, auf allen vier Achsen. Am 24.10.
-wurde die Mikroschritt-Stellung aus der Annahme "4 mm je Umdrehung"
-abgeleitet; gemessen und auf der Spindel benannt ist aber **T8x2 = 2,0 mm**
-(`config/grbl_settings_foamcut.txt`, Messung vom 12.09.). Damit lief X auf
-1/16, nicht 1/32, und der Schritt nach 1/8 ist ÷2, nicht ÷4. Für Y/V gilt
-dasselbe: 17408 war 1/32 bei 0,37 mm je Umdrehung (die Verdopplung
-8704 → 17408 vom 23.09.), nicht 1/64. Mit 400/2176 fuhr jede Achse die
-halbe befohlene Strecke. Gefunden von einem zweiten Agenten (Pi), nachdem
-der Nutzer schrieb: „analysiere PI-agent ... entweder du findest daraus
-einen Fehler oder widerlegst es". Y/V bleibt bis zum Lineal-Test die
-unsicherere Zahl, weil dort keine Spindelbezeichnung den Wert festlegt.
+**Stand 2026-11-26, nach drei falschen Rechnungen.** 24.10.: 400/2176
+(„4 mm je Umdrehung“), 25.11.: 800/4352 („T8x2 = 2 mm“). Beide Male wurde die
+Steigung aus einem *angenommenen* alten Mikroschritt zurückgerechnet, nie
+gemessen. Die „2,0 mm (T8x2)“ in der Settings-Datei vom 12.09. waren genau
+so eine Rückrechnung aus „1/16“ und kein Messwert. Bei T8-Spindeln ist die
+2 die **Teilung** (Gewindeabstand); die **Steigung** (Weg je Umdrehung) ist
+bei der üblichen viergängigen Spindel 8 mm. Geprüft am 25./26.11. mit der
+hwtest-Firmware: 1600 Impulse = eine Spindelumdrehung auf allen vier Achsen.
+Offen bleibt der Lineal-Test unter grbl (`foamcut jog X 100 --unlock`,
+nachmessen), der die Steigungen selbst bestätigt.
 
-1/8 ist die gröbste Stufe, die ein TMC2209 im Standalone-Betrieb kann. Damit
-ist bei Y/V **275,7 mm/min Schluss** (korrigiert 25.11., vorher irrtümlich
-551,5) — über die Jumper geht nichts mehr. Das ist immer noch das Vierfache
-der 68,9 mm/min von vorher. Wer dort schneller schneiden will, muss an die
-Mechanik (0,37 mm je Umdrehung ist
-sehr fein für eine Achse mit 120 mm Weg) oder den Schnittvorschub auf das
-senken, was alle vier Achsen können.
+`max_rate` steht auf 600 mm/min auf allen Achsen (gewählt, nicht gemessen):
+Y/V sind das 16 kHz, unter dem 20-kHz-Budget; ob der NEMA14 an 12 V die
+600 min⁻¹ an der M6-Stange schafft, zeigt erst ein Schnitt.
 
 ### Was die feinen Schritte kosten: breiter Schnitt statt langsamer Schnitt
 
@@ -397,10 +389,8 @@ Das ist keine Kleinigkeit. Die Schrittrate deckelt die Achse hart:
 
 | Y/V-Mikroschritt | Schritte/mm | höchster Vorschub |
 |---|---|---|
-| 1/64 (bis 24.10.) | 17408 | **68,9 mm/min** |
-| 1/32 | 8704 | 137,9 |
-| 1/16 | 4352 | 275,7 |
-| 1/8 (Stand 25.10., korrigiert 25.11.) | 4352 | **275,7** |
+| eingestellt bis 24.10. | 17408 | **68,9 mm/min** |
+| 1/8 (seit 25.10., Wert seit 26.11.) | 1600 | 750 (Budget), 600 gesetzt |
 
 grbl sagt dazu nichts: es rechnet jede Bewegung auf ihre langsamste Achse
 herunter und fährt sie einfach länger. Ein `F` für 550 mm/min ist dann ein
@@ -416,9 +406,8 @@ bekommt die `Machine`): die inverse-Zeit-`F`-Werte und die Schnittzeit stimmen
 mit dem überein, was die Maschine wirklich tut, und `ZU LANGSAM: …` nennt den
 Faktor und die bremsende Achse. Die Warnung ist aber nur eine Warnung — weg
 geht sie erst, wenn der Schnittvorschub unter `max_rate` aller vier Achsen
-liegt. Seit 1/8 (25.10.) ist das bei Y/V 551,5 mm/min, und gröber geht der
-Treiber nicht: ein höherer `cut_feed` lässt sich nur noch über die Mechanik
-holen, nicht über Jumper.
+liegt. Seit 1/8 und 1600 Schritten/mm sind das bei Y/V 600 mm/min (gesetzt),
+gröber geht der Treiber nicht.
 
 ## The feed rate surprise
 

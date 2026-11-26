@@ -86,6 +86,12 @@ class Homing:
     the *work* origin (what every G-code program uses) sits `offset_mm`
     further in the positive direction on each axis - the G54 offset in CNC
     terms. `length_mm` is the usable travel from the switch, typed in by hand.
+
+    The offset counts from where homing ENDS, i.e. from the switch plus the
+    pull-off - not from the switch. Changing the pull-off therefore moves the
+    work origin unless the offsets move the other way; set_pulloff() does that.
+    On 2026-11-26 the pull-off went 8 -> 2 mm with offsets taken at 8 mm, which
+    put X, U and V's work origin behind their switches, outside grbl's space.
     """
     enabled: bool = False
     offset_mm: dict[str, float] = field(default_factory=lambda: {a: 0.0 for a in AXES})
@@ -103,6 +109,23 @@ class Homing:
     def usable_travel(self, axis: str) -> float:
         """Work-coordinate range from the offset origin to the far end."""
         return max(0.0, self.length_mm[axis] - self.pulloff - self.offset_mm[axis])
+
+    def set_pulloff(self, pulloff: float, skip=()) -> None:
+        """Change the pull-off and keep every work origin where it physically is.
+
+        `skip` names axes whose offset was just typed in fresh, so it already
+        refers to the new pull-off.
+        """
+        shift = self.pulloff - pulloff
+        for a in AXES:
+            if a not in skip:
+                self.offset_mm[a] = round(self.offset_mm[a] + shift, 3)
+        self.pulloff = pulloff
+
+    def origin_behind_switch(self) -> list[str]:
+        """Axes whose work origin lies behind the switch: below grbl's -max_travel,
+        so with soft limits every move to small work coordinates is an alarm."""
+        return [a for a in AXES if self.offset_mm[a] < -self.pulloff]
 
     def work_origin(self, home_mpos: dict[str, float]) -> dict[str, float]:
         """G54 values: machine coordinates of the work origin."""

@@ -153,8 +153,10 @@ def open_homing_window(parent, machine: Machine, machine_path: Path, get_worker,
         lens = {a: num(len_vars[a], f"Laenge {a}", 0.0) for a in AXES}
         if errors:
             return errors
-        h.pulloff, h.seek, h.feed = p, s, fd
+        typed = [a for a in AXES if offs[a] != h.offset_mm[a]]
+        h.seek, h.feed = s, fd
         h.offset_mm.update(offs)
+        h.set_pulloff(p, skip=typed)
         h.length_mm.update(lens)
         if h.enabled and any(h.length_mm[a] <= 0 for a in AXES):
             errors.append("Laenge ab Schalter fehlt fuer mindestens eine Achse")

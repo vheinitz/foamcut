@@ -369,11 +369,11 @@ def cmd_homing(args) -> int:
             h.invert_switch = True
         if args.no:
             h.invert_switch = False
-        if args.pulloff is not None:
-            h.pulloff = args.pulloff
         if args.no_soft_limits:
             h.soft_limits = False
         h.offset_mm.update(offsets)
+        if args.pulloff is not None:
+            h.set_pulloff(args.pulloff, skip=offsets)
         h.length_mm.update(lengths)
         if h.enabled and not all(h.length_mm[a] > 0 for a in AXES):
             print("warnung: nicht alle Laengen gesetzt (--length X=.. Y=.. U=.. V=..)", file=sys.stderr)
@@ -384,6 +384,9 @@ def cmd_homing(args) -> int:
     print("  Achse  Laenge ab Schalter  Versatz +  nutzbar")
     for a in AXES:
         print(f"    {a}    {h.length_mm[a]:10.1f} mm   {h.offset_mm[a]:7.2f}   {h.usable_travel(a):7.1f} mm")
+    for a in h.origin_behind_switch():
+        print(f"warnung: Arbeitsnull {a} liegt hinter dem Schalter (Versatz {h.offset_mm[a]:g} < "
+              f"-Pull-off {h.pulloff:g}) - Softlimits lehnen dort jede Fahrt ab", file=sys.stderr)
     if h.home_mpos:
         print("  letzte Referenzfahrt, MPos:", "  ".join(f"{a}{h.home_mpos[a]:.3f}" for a in AXES))
     return 0

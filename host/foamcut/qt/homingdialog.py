@@ -85,8 +85,10 @@ class HomingDialog(QDialog):
         lens = {a: num(self.len[a], f"Länge {a}", 0.0) for a in AXES}
         if errors:
             return errors
-        h.pulloff, h.seek, h.feed = p, s, f
+        typed = [a for a in AXES if offs[a] != h.offset_mm[a]]
+        h.seek, h.feed = s, f
         h.offset_mm.update(offs); h.length_mm.update(lens)
+        h.set_pulloff(p, skip=typed)
         if h.enabled and any(h.length_mm[a] <= 0 for a in AXES):
             errors.append("Länge ab Schalter fehlt für mindestens eine Achse")
         return errors
