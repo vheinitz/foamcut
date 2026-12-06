@@ -38,6 +38,11 @@ class MainWindow(QMainWindow):
         self.model = JogModel(self.machine, feed_h=self.machine.jog_feed or 1e9, feed_v=self.machine.jog_feed_v or 1e9)
         self.worker: GrblWorker | None = None
         self.baud = baud
+        # Set by a limit stop, a board reset or a power-up alarm; only a
+        # reference run (or manual reference) clears it. On 2026-12-06 a
+        # program was restarted right after ENDSCHALTER V and ran into it again.
+        self.position_lost = False
+        self.last_pn = ""
         self.mpos = {a: 0.0 for a in AXES}; self.wco = {a: 0.0 for a in AXES}
         self.streaming = False
 
@@ -116,6 +121,7 @@ class MainWindow(QMainWindow):
         the same work zero; without switches it is grbl's G10 L20."""
         h = self.machine.homing
         if not h.enabled:
+            self.position_lost = False          # manual reference is the reference
             self.send_line(self.model.set_reference()); return
         if not h.home_mpos:
             self.log("! erst Referenzfahrt ($H), dann Nullpunkt setzen"); return
@@ -147,6 +153,12 @@ class MainWindow(QMainWindow):
     def start_program(self, lines: list[str]):
         if not self.worker:
             self.log("! nicht verbunden"); self.program_page.on_finished(False); return
+        if self.position_lost:
+            self.log("! Position unbekannt (Endschalter-Stopp oder Reset) - erst Referenzfahrt, dann Start")
+            self.program_page.on_finished(False); return
+        if self.last_pn:
+            self.log(f"! Endschalter {self.last_pn} ausgelöst - Achse erst vom Schalter wegfahren")
+            self.program_page.on_finished(False); return
         self.streaming = True
         self.worker.submit("stream", lines); self.log(f"> Start {self.program_page.name}")
 
@@ -179,6 +191,7 @@ class MainWindow(QMainWindow):
                         self.log(f"< {l}")
             elif kind == "status":
                 self.logfile.status(payload)
+                self.last_pn = "".join(a for a in AXES if a in payload.get("pn", ""))
                 self.mpos.update(payload.get("mpos", {}))
                 self.model.wpos = self.wpos()
                 self.machine_page.show_status(payload, self.model.wpos)
@@ -201,6 +214,7 @@ class MainWindow(QMainWindow):
                 if payload:
                     self.worker.submit("line", "M5")
             elif kind == "needs_homing":
+                self.position_lost = True
                 self.machine_page.unknown_position()
                 if self.machine.homing.auto:
                     self.log("Position unbekannt - Referenzfahrt startet automatisch")
@@ -210,14 +224,17 @@ class MainWindow(QMainWindow):
             elif kind == "limit":
                 self.log(f"!!! ENDSCHALTER {payload} während der Fahrt - Stopp, Position unbekannt. "
                          "Bei 0 darf kein Schalter ausgelöst sein: Referenzfahrt und Nullpunkt prüfen.")
+                self.position_lost = True
                 self.machine_page.unknown_position()
                 if self.streaming:
                     self.streaming = False; self.program_page.on_finished(False)
             elif kind == "homed":
+                self.position_lost = False
                 self.log("Referenzfahrt fertig. Maschinenposition am Schalter: " + "  ".join(f"{a}{v:.3f}" for a, v in payload.items()))
                 self.log("Arbeitsnull = Schalter + Versatz gesetzt (G54)."); self.machine.save(self.machine_path)
             elif kind == "reset":
                 self.log("! Board wurde zurückgesetzt - Position unbekannt, " + ("Referenzfahrt nötig" if self.machine.homing.enabled else "Referenz neu setzen"))
+                self.position_lost = True
                 self.machine_page.unknown_position()
                 if self.streaming:
                     self.streaming = False; self.program_page.on_finished(False)

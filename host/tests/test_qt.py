@@ -424,3 +424,21 @@ def test_log_lines_also_land_in_the_log_file(win, tmp_path):
     win.log("! Testmeldung")
     files = list((tmp_path / "logs").glob("gui-*.log"))
     assert len(files) == 1 and "! Testmeldung" in files[0].read_text()
+
+
+def test_no_restart_after_a_limit_stop_until_homed(win):
+    """2026-12-06: ENDSCHALTER V, then Start again at once - and into the switch."""
+    class W:
+        def __init__(self): self.got = []
+        def submit(self, kind, payload=None): self.got.append(kind)
+    win.worker = W()
+    win.position_lost = True
+    win.start_program(["G1 X1 F100"])
+    assert "stream" not in win.worker.got
+    win.position_lost = False; win.last_pn = "V"
+    win.start_program(["G1 X1 F100"])
+    assert "stream" not in win.worker.got
+    win.last_pn = ""
+    win.start_program(["G1 X1 F100"])
+    assert "stream" in win.worker.got
+    win.worker = None
