@@ -21,7 +21,8 @@ def app():
 def win(app, tmp_path, monkeypatch):
     from foamcut.qt import mainwindow
     monkeypatch.chdir(Path(__file__).resolve().parents[2])          # airfoil/ and gcode/ live here
-    mp = tmp_path / "machine.json"
+    mp = tmp_path / "config" / "machine.json"          # logs then go to tmp_path/logs
+    mp.parent.mkdir()
     m = Machine(); m.travel_mm = {"X": 220.0, "Y": 100.0, "U": 220.0, "V": 100.0}
     m.tower_gap_mm = 615.0; m.tower_gap_measured = True
     m.save(mp)
@@ -99,7 +100,7 @@ def test_wing_mirror_and_fixed_tower(win, app, tmp_path):
     assert wp._name().endswith("_sp.nc")
     win.machine_page.fixed.setCurrentIndex(0); app.processEvents()      # the tower lives on the machine page
     assert wp.path.root_tower == 1                                      # design pages recompute on the change
-    assert json.loads((tmp_path / "machine.json").read_text())["wire_fixed_tower"] == 1
+    assert json.loads((win.machine_path).read_text())["wire_fixed_tower"] == 1
     wp.set_values({"mirror": "nein"}); wp.rebuild()
     assert wp.values()["mirror"] == "nein"
 
@@ -355,7 +356,7 @@ def test_tower_gap_lives_on_the_machine_page(win, app, tmp_path):
     mp = win.machine_page
     assert mp.gap.text() == "615" and "Verfahrweg X 220" in mp.travel_show.text()
     mp.gap.setText("600"); mp.gap.editingFinished.emit(); app.processEvents()
-    assert Machine.load(tmp_path / "machine.json").tower_gap_mm == 600.0
+    assert Machine.load(win.machine_path).tower_gap_mm == 600.0
     assert win.wing_page.path.tower_gap == 600.0                        # the wing was recomputed
     mp.gap.setText("nix"); mp.gap.editingFinished.emit()
     assert mp.gap.text() == "600"
@@ -369,14 +370,14 @@ def test_kerf_lives_on_the_machine_page_and_reshapes_the_designs(win, app, tmp_p
     wp = win.wing_page
     wp.rebuild(); before = wp.path.root
     win.machine_page.kerf.setText("3"); win.machine_page.kerf.editingFinished.emit(); app.processEvents()
-    assert Machine.load(tmp_path / "machine.json").kerf_mm == 3.0
+    assert Machine.load(win.machine_path).kerf_mm == 3.0
     assert wp.path.root != before                       # wider melt channel -> other wire path
     assert "kerf" not in wp.model.template               # no longer a per-part field
     win.machine_page.kerf.setText("x"); win.machine_page.kerf.editingFinished.emit()
     assert win.machine_page.kerf.text() == "3"          # bad input is refused, old value stays
     win.machine_page.cut_feed.setText("250"); win.machine_page.cut_feed.editingFinished.emit(); app.processEvents()
     win.machine_page.warmup.setText("5"); win.machine_page.warmup.editingFinished.emit(); app.processEvents()
-    m = Machine.load(tmp_path / "machine.json")
+    m = Machine.load(win.machine_path)
     assert (m.cut_feed, m.warmup_s) == (250.0, 5.0)
     assert "G4 P5" in wp.gcode and "F" in wp.gcode      # the wing program carries them
 
@@ -417,3 +418,9 @@ def test_ui_state_default_path_and_missing_file(tmp_path, monkeypatch):
     assert s.get("x") is None
     s.set("x", 1)
     assert st.DEFAULT_PATH.exists() and UiState().get("x") == 1
+
+
+def test_log_lines_also_land_in_the_log_file(win, tmp_path):
+    win.log("! Testmeldung")
+    files = list((tmp_path / "logs").glob("gui-*.log"))
+    assert len(files) == 1 and "! Testmeldung" in files[0].read_text()

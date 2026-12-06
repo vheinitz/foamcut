@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (QApplication, QHBoxLayout, QListWidget, QMainWindow
 
 from .. import AXES
 from ..jog import JogModel
+from ..logfile import SessionLog
 from ..machine import DEFAULT_PATH, Machine, standard_settings
 from ..worker import GrblWorker
 from .homingdialog import HomingDialog
@@ -30,6 +31,8 @@ class MainWindow(QMainWindow):
         super().__init__()
         load_ui("mainwindow", self)          # nav, stack, log_box, right splitter
         self.machine_path = machine_path
+        # logs/ next to config/, i.e. in the checkout the GUI runs from
+        self.logfile = SessionLog(Path(machine_path).resolve().parent.parent / "logs")
         self.machine = Machine.load_or_none(machine_path) or Machine()
         self.state = state or UiState()
         self.model = JogModel(self.machine, feed_h=self.machine.jog_feed or 1e9, feed_v=self.machine.jog_feed_v or 1e9)
@@ -84,6 +87,7 @@ class MainWindow(QMainWindow):
     # ---- helpers -------------------------------------------------------------
     def log(self, text: str):
         self.log_box.appendPlainText(text)
+        self.logfile.write(text)
 
     def wpos(self) -> dict:
         return {a: self.mpos[a] - self.wco[a] for a in AXES}
@@ -174,6 +178,7 @@ class MainWindow(QMainWindow):
                     if l:
                         self.log(f"< {l}")
             elif kind == "status":
+                self.logfile.status(payload)
                 self.mpos.update(payload.get("mpos", {}))
                 self.model.wpos = self.wpos()
                 self.machine_page.show_status(payload, self.model.wpos)
@@ -188,6 +193,7 @@ class MainWindow(QMainWindow):
             elif kind == "error":
                 self.log(f"! {payload}")
             elif kind == "progress":
+                self.logfile.line_sent(*payload)
                 self.program_page.on_progress(*payload)
             elif kind == "stream_done":
                 self.streaming = False
