@@ -211,6 +211,12 @@ class GrblWorker(threading.Thread):
         n = len(lines)
         aborted = False
         last_poll = 0.0
+        # grbl answers '?' even with a full buffer, so silence means the MCU is
+        # gone (it locks up when the stepper ISR overruns). Without this the
+        # loop below waited forever and the GUI just sat there mid-program;
+        # _serve() has the same guard for the idle case.
+        silence_limit = self.hang_polls * max(self.poll, self.status_timeout)
+        last_heard = time.monotonic()
         for i, raw in enumerate(lines, start=1):
             line = raw.split(";", 1)[0].strip()
             if not line:
@@ -226,7 +232,13 @@ class GrblWorker(threading.Thread):
                     g.link.write_raw(b"?")
                 resp = g.link.read_line(timeout=0.1)
                 if resp is None:
+                    if time.monotonic() - last_heard > silence_limit:
+                        self.events.put(("error", f"Board antwortet nicht mehr bei Zeile {i}: {line}"
+                                                  " (MCU haengt?) - Programm abgebrochen"))
+                        self.events.put(("stream_done", False))
+                        raise LinkError("Board antwortet nicht mehr (MCU haengt?)")
                     continue
+                last_heard = time.monotonic()
                 if resp.startswith("<"):
                     try:
                         st = parse_status(resp)

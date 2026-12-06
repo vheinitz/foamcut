@@ -310,3 +310,41 @@ def test_main_window_builds_and_every_dialog_opens(tmp_path):
         assert any(isinstance(w, tk.Toplevel) for w in root.winfo_children())
     finally:
         root.destroy()
+
+
+class _GoesSilentLink(FakeGrblLink):
+    """Answers normally until a given line, then never again (hung MCU)."""
+    def __init__(self, die_on):
+        super().__init__()
+        self.die_on, self.dead = die_on, False
+
+    def write_line(self, text):
+        if text.strip() == self.die_on:
+            self.dead = True
+        if not self.dead:
+            super().write_line(text)
+
+    def write_raw(self, data):
+        if not self.dead:
+            super().write_raw(data)
+
+
+def test_stream_does_not_wait_forever_when_the_board_dies_mid_program():
+    links = []
+
+    def factory():
+        link = _GoesSilentLink("G1 Y5 F300") if not links else FakeGrblLink()
+        links.append(link)
+        return link
+
+    w = GrblWorker("fake", poll=0.02, hang_polls=3, status_timeout=0.05,
+                   retry_delay=0.1, link_factory=factory)
+    w.start()
+    time.sleep(0.3)
+    w.submit("stream", ["G21", "G1 X10 F300", "G1 Y5 F300", "G1 X0 F300"])
+    time.sleep(1.5)
+    w.stop()
+    ev = _collect(w)
+    assert ("stream_done", False) in ev
+    assert any(k == "error" and "Zeile 3" in p for k, p in ev)
+    assert len(links) >= 2, "no reconnect after the hang"
