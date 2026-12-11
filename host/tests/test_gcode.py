@@ -117,3 +117,11 @@ def test_gen_axis_bounce_rejects_a_bad_axis():
 
 def test_all_axes_are_the_foam_cutter_letters():
     assert AXES == ("X", "Y", "U", "V")
+
+
+def test_dry_run_turns_every_wire_on_into_off():
+    from foamcut.gcode import dry_run
+    text, n = dry_run("G21\nM3 S40 ; an\nG4 P3\nG1 X1 F100\nm4 s10\nM5\n")
+    assert n == 2
+    assert "M3" not in text and "m4" not in text
+    assert text.splitlines()[3] == "G1 X1 F100"           # moves untouched

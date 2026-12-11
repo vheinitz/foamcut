@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import QFileDialog, QMessageBox, QWidget
+from PyQt6.QtWidgets import QCheckBox, QFileDialog, QMessageBox, QWidget
 
 from .. import gcode as gc
 from ..machine import Machine
@@ -33,6 +33,14 @@ class ProgramPage(QWidget):
         self.queue: list[tuple[str, str]] = []          # programs still to run, one per foam board
         self.b_next.clicked.connect(self.load_next); self.b_next.hide()
         self.b_stop.clicked.connect(self.stop_requested)
+        # Dry run: the whole program with the wire off, switches watched as
+        # usual - the check before a lesson (Inbox #15).
+        self.dry = QCheckBox("Trockenlauf (ohne Draht)")
+        self.dry.setToolTip("Fährt das ganze Programm, schaltet den Heißdraht aber nicht ein. "
+                            "Endschalter werden wie immer überwacht.")
+        row = self.b_start.parentWidget().layout()
+        row.insertWidget(row.indexOf(self.b_start), self.dry)
+        self.dry.toggled.connect(lambda _: self.prepare())
         # the two tower views go into the splitter the .ui reserves for them
         self.v1 = SimView("Turm 1   X →   Y ↑", C["root"])
         self.v2 = SimView("Turm 2   U →   V ↑", C["tip"])
@@ -69,6 +77,9 @@ class ProgramPage(QWidget):
             return False
         text, notes = gc.translate(self.raw, preset=self.fmt.currentText(),
                                    wire_power=self.wire_power() or None, default_feed=self.machine.cut_feed)
+        if self.dry.isChecked():
+            text, n = gc.dry_run(text)
+            notes.append(f"Trockenlauf: {n}x Draht-ein durch M5 ersetzt")
         prog = gc.Program.parse(text, start=getattr(self, "start_pos", None))
         problems = self.machine.check_extents(prog.extents()) if self.machine.has_travel() else []
         self.lines = text.splitlines()
@@ -95,8 +106,12 @@ class ProgramPage(QWidget):
         self.prepare()
         if self.problems and QMessageBox.question(self, "Probleme", "\n".join(self.problems[:8]) + "\n\nTrotzdem starten?") != QMessageBox.StandardButton.Yes:
             return
-        if QMessageBox.question(self, "Start", f"{self.name}\n\nDieses Programm abspielen?\nReferenz gesetzt? Drahtleistung eingestellt?") != QMessageBox.StandardButton.Yes:
+        ask = ("TROCKENLAUF - der Draht bleibt aus.\nReferenz gesetzt?" if self.dry.isChecked()
+               else "Referenz gesetzt? Drahtleistung eingestellt?")
+        if QMessageBox.question(self, "Start", f"{self.name}\n\nDieses Programm abspielen?\n{ask}") != QMessageBox.StandardButton.Yes:
             return
+        if self.dry.isChecked():
+            self.log("Trockenlauf: Draht bleibt aus")
         self.running = True; self.paused = False; self._prompt = None
         self.b_start.setEnabled(False); self.b_pause.setEnabled(True); self.b_pause.setText("Pause"); self.b_stop.setEnabled(True)
         self.v1.clear_live(); self.v2.clear_live(); self.v1.set_progress(0); self.v2.set_progress(0)

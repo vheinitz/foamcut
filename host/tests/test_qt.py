@@ -442,3 +442,12 @@ def test_no_restart_after_a_limit_stop_until_homed(win):
     win.start_program(["G1 X1 F100"])
     assert "stream" in win.worker.got
     win.worker = None
+
+
+def test_dry_run_checkbox_strips_the_wire(win):
+    page = win.program_page
+    page.set_program("G21\nG90\nM3 S40\nG4 P1\nG1 X10 Y5 U10 V5 F200\nM5\n", "t.nc")
+    assert any(l.startswith("M3") for l in page.lines)
+    page.dry.setChecked(True)
+    assert not any(l.split(";")[0].strip().startswith(("M3", "M4")) for l in page.lines)
+    assert "Trockenlauf" in page.notes.text()

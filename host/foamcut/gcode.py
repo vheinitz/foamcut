@@ -303,6 +303,24 @@ DROP_CODES = {"G64", "G61.1", "M6"}          # accepted by many senders, fatal i
 _AXIS_WORD = re.compile(r"(?<![A-Za-z])([A-Za-z])(\s*[-+]?(?:\d+\.?\d*|\.\d+))")
 
 
+def dry_run(text: str) -> tuple[str, int]:
+    """The same program with the hot wire left off: every M3/M4 becomes M5.
+
+    For the dry run before a lesson (Inbox #15): the machine drives every move
+    of the real program, the GUI watches the switches, nothing melts. Returns
+    the text and how many wire-on commands were replaced.
+    """
+    out, n = [], 0
+    for raw in text.splitlines():
+        codes = {int(v) for w, v in parse_words(strip_comments(raw)) if w == "M"}
+        if codes & {3, 4}:
+            out.append("M5 ; Trockenlauf: Draht bleibt aus")
+            n += 1
+        else:
+            out.append(raw)
+    return "\n".join(out) + ("\n" if text.endswith("\n") else ""), n
+
+
 def detect_axis_preset(text: str) -> str:
     """Which letters a file uses for tower 2. 'XYUV' when it already fits."""
     letters = set()
