@@ -846,3 +846,53 @@ def test_slow_axes_names_what_cannot_keep_up():
     m.max_rate = {"X": 750.0, "Y": 68.9, "U": 375.0, "V": 68.9}
     assert m.slow_axes(550.0) == ["Y", "U", "V"]     # X alone is fast enough
     assert m.slow_axes(60.0) == []
+
+
+def _positions(code):
+    """Modal X/Y/U/V after every G0/G1 line."""
+    pos, out = {}, []
+    for raw in code.splitlines():
+        line = raw.split(";", 1)[0].strip()
+        if not line.startswith(("G0", "G1")):
+            continue
+        for a, v in re.findall(r"([XYUV])(-?[\d.]+)", line):
+            pos[a] = float(v)
+        out.append(dict(pos))
+    return out
+
+
+@pytest.mark.parametrize("chord", [140, 120, 50])
+def test_same_root_and_tip_give_both_towers_identical_coordinates(chord):
+    """Inbox #14 (2026-12-07): Y and V seemed to run at different scales on
+    ribs of 120/140 mm. Root = tip must mean Y == V and X == U on every line,
+    for the whole panel and for every rib program, with this machine's
+    steps/mm - the G-code carries millimetres, no per-axis factor."""
+    m = machine(gap=615.0, travel={"X": 218.0, "Y": 120.0, "U": 218.0, "V": 127.0})
+    m.steps_per_mm = {"X": 200.0, "Y": 1600.0, "U": 200.0, "V": 1600.0}
+    m.max_rate = {a: 600.0 for a in "XYUV"}
+    for mode in ("ganzes Teil", "Rippen"):
+        s = spec(root_chord=chord, tip_chord=chord, root_airfoil="clarky.dat", tip_airfoil="",
+                 mode=mode, panel=100, block_x=10, table_y=10, lead=5, margin=3)
+        code, path = generate(s, m, AIRFOILS)
+        programs = [c for _, c in path.programs] or [code]
+        for prog in programs:
+            pts = _positions(prog)
+            assert pts
+            for p in pts:
+                if "Y" in p and "V" in p:
+                    assert p["Y"] == p["V"], (mode, p)
+                if "X" in p and "U" in p:
+                    assert p["X"] == p["U"], (mode, p)
+
+
+def test_steps_per_mm_do_not_change_the_coordinates():
+    """Steps/mm belong to grbl. If an old microstep factor leaked into the path,
+    two machines differing only in steps/mm would get different coordinates."""
+    s = spec(root_chord=140, tip_chord=140, tip_airfoil="", mode="Rippen", panel=100)
+    a = machine(gap=615.0); a.steps_per_mm = {"X": 200.0, "Y": 1600.0, "U": 200.0, "V": 1600.0}
+    b = machine(gap=615.0); b.steps_per_mm = {"X": 1600.0, "Y": 8704.0, "U": 3200.0, "V": 17408.0}
+    for m in (a, b):
+        m.max_rate = {k: 600.0 for k in "XYUV"}
+    ca, _ = generate(s, a, AIRFOILS)
+    cb, _ = generate(s, b, AIRFOILS)
+    assert _positions(ca) == _positions(cb)
