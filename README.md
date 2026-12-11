@@ -5,7 +5,7 @@ GT2560. Two independent towers, four axes: **X/Y** on the X/Y tower, **U/V**
 on the right. Firmware is [grbl-Mega-5X](https://github.com/fra589/grbl-Mega-5X)
 with a GT2560 pin map written for this project.
 
-Nothing here needs the machine to exist yet — `make test` runs 380 tests
+Nothing here needs the machine to exist yet — `make test` runs 384 tests
 offline, including a cross-check that the two firmwares' pin maps describe the
 same physical board.
 
@@ -126,6 +126,8 @@ foamcut nest LIST.batch     several saved parts stacked in one block, one progra
                        thin-over-thick; wire travels behind the block face)
 foamcut gen square|taper|bounce
 foamcut selftest            move every axis out and back, verify it came home
+foamcut testcut --pdf       test cut through a U-shaped test body, 1:1 templates
+                       as PDF; checklist in docs/vorflug-check.md
 foamcut settings dump|apply
 foamcut jog AXIS DIST
 foamcut wire 0..255

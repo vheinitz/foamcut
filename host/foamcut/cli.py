@@ -715,6 +715,37 @@ def cmd_bounce(args) -> int:
         link.close()
 
 
+def cmd_testcut(args) -> int:
+    """Test body program and its 1:1 templates (Inbox #15)."""
+    import subprocess
+    from . import testcut as tcm
+    m = Machine.load_or_none(Path(args.machine))
+    if m is None:
+        print(f"error: {args.machine} fehlt", file=sys.stderr)
+        return 2
+    tc = tcm.TestCut(width=args.width, height=args.height, scale_uv=args.scale_uv,
+                     distances=args.abstand or [100.0, 200.0, 300.0])
+    errs = tc.check(m)
+    if errs:
+        for e in errs:
+            print(f"error: {e}", file=sys.stderr)
+        return 2
+    out = Path(args.out or f"{tc.name}.nc")
+    out.write_text(tcm.gcode(tc, m))
+    print(f"geschrieben: {out}")
+    if args.pdf is not None:
+        pdf = Path(args.pdf or out.with_suffix(".pdf"))
+        try:
+            rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
+                                 text=True, cwd=Path(__file__).parent).stdout.strip()
+        except OSError:
+            rev = ""
+        stamp = f"foamcut {__version__}" + (f" ({rev})" if rev else "") + f", {time.strftime('%Y-%m-%d')}"
+        tcm.template_pdf(tc, m, pdf, stamp=stamp)
+        print(f"geschrieben: {pdf}")
+    return 0
+
+
 def cmd_selftest(args) -> int:
     """Drive each axis out and back through grbl and check it came home."""
     g = _open(args)
@@ -944,6 +975,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = sub.add_parser("console", help="interactive command console")
     c.set_defaults(func=cmd_console)
+
+    c = sub.add_parser("testcut", help="Testschnitt durch einen U-Testkoerper, mit 1:1-Schablonen als PDF")
+    c.add_argument("-o", "--out", help="G-Code-Datei (Vorgabe: testschnitt_....nc)")
+    c.add_argument("--pdf", nargs="?", const="", default=None,
+                   help="Schablonen-PDF schreiben (ohne Namen: neben dem G-Code)")
+    c.add_argument("--abstand", type=float, nargs="+",
+                   help="Plattenabstaende entlang des Drahts ab dem X/Y-Turm, mm (Vorgabe 100 200 300)")
+    c.add_argument("--width", type=float, default=60.0)
+    c.add_argument("--height", type=float, default=30.0)
+    c.add_argument("--scale-uv", type=float, default=1.0,
+                   help="U/V-Kontur relativ zur X/Y-Kontur: 1 = prismatisch, z. B. 0.6 = Trapez")
+    c.set_defaults(func=cmd_testcut)
 
     c = sub.add_parser("selftest", help="move every axis out and back, verify position")
     c.add_argument("--distance", type=float, default=10.0)
