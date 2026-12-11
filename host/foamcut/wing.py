@@ -979,11 +979,31 @@ def contour_moves(path: WingPath, feed: float,
     return out, total_min, slowest, ideal_min
 
 
+# Approach and retreat moves (lift to entry height, forward to the block,
+# lower at the end) run as G1 at this feed, never as G0.
+# 2026-12-11, Dev: "Am Anfang faehrt der Draht zu der Einfahrhoehe mit
+# groesserer Geschwindigkeit und diese Bewegung wird von der hinteren Achse
+# nicht ausgefuehrt ... begrenze sie auf max 500". G0 runs every axis at its
+# $11x max_rate (600 mm/min); with a 30 mm block margin the lift is long
+# enough for one vertical axis to stall there, and every cut after it then
+# sits too low on that tower. A G1 feed is the vector speed over all moving
+# axes, so no single axis exceeds it.
+TRAVEL_FEED = 500.0
+
+
+def travel_feed(machine: Machine | None = None) -> float:
+    if machine is None:
+        return TRAVEL_FEED
+    rates = [r for r in machine.max_rate.values() if r > 0]
+    return min([TRAVEL_FEED] + rates)
+
+
 def emit_gcode(path: WingPath, feed: float, wire: int, warmup: float, header: list[str],
                machine: Machine | None = None) -> str:
     """The one-pass program for a lofted path: heat, lift, approach, contour
     with inverse-time feed, exit, retreat over the table, lower."""
     s_wire = wire if wire > 0 else 1          # S1 = "use the GUI slider" (translate())
+    tf = travel_feed(machine)
     out = list(header) + [
         "; " + path.notes[0],
         "G21 ; mm",
@@ -991,8 +1011,8 @@ def emit_gcode(path: WingPath, feed: float, wire: int, warmup: float, header: li
         "G94",
         f"M3 S{s_wire}" + (" ; Drahtleistung vom GUI-Schieber" if wire <= 0 else ""),
         f"G4 P{warmup:g} ; aufheizen",
-        f"G0 Y{path.entry_t1[1]:.3f} V{path.entry_t2[1]:.3f} ; erst heben (Tisch!)",
-        f"G0 X{path.entry_t1[0]:.3f} U{path.entry_t2[0]:.3f} ; dann vor zur Blockrueckseite",
+        f"G1 Y{path.entry_t1[1]:.3f} V{path.entry_t2[1]:.3f} F{tf:g} ; erst heben (Tisch!), nicht G0",
+        f"G1 X{path.entry_t1[0]:.3f} U{path.entry_t2[0]:.3f} F{tf:g} ; dann vor zur Blockrueckseite",
         "G93 ; inverse Zeit: F = 1/min je Segment",
     ]
     moves, total_min, slowest, ideal_min = contour_moves(path, feed, machine)
@@ -1004,7 +1024,7 @@ def emit_gcode(path: WingPath, feed: float, wire: int, warmup: float, header: li
         # wire would stick.
         f"G1 X0 U0 F{feed:g} ; zurueck ueber dem Tisch, Draht noch heiss, Schnittvorschub",
         "M5 ; Draht aus, erst bei X0/U0",
-        "G0 Y0 V0 ; dann senken",
+        f"G1 Y0 V0 F{tf:g} ; dann senken",
         "M2",
     ]
     path.notes.append(f"Schnittzeit ca. {total_min:.1f} min, {len(path.root)} Stuetzpunkte")

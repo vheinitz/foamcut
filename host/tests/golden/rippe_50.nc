@@ -9,8 +9,8 @@ G90 ; absolut
 G94
 M3 S6
 G4 P3 ; aufheizen
-G0 Y15.013 V15.013 ; erst heben (Tisch!)
-G0 X10.000 U10.000 ; dann vor zur Blockrueckseite
+G1 Y15.013 V15.013 F500 ; erst heben (Tisch!), nicht G0
+G1 X10.000 U10.000 F500 ; dann vor zur Blockrueckseite
 G93 ; inverse Zeit: F = 1/min je Segment
 G1 X14.500 Y15.013 U14.500 V15.013 F33.3333
 G1 X14.863 Y15.493 U14.863 V15.493 F249.1036
@@ -335,5 +335,5 @@ G1 X10.000 Y15.013 U10.000 V15.013 F33.3333
 G94
 G1 X0 U0 F150 ; zurueck ueber dem Tisch, Draht noch heiss, Schnittvorschub
 M5 ; Draht aus, erst bei X0/U0
-G0 Y0 V0 ; dann senken
+G1 Y0 V0 F500 ; dann senken
 M2

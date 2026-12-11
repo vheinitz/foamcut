@@ -24,6 +24,7 @@ from .machine import Machine
 from .contour import CONTOUR_MODEL
 from .shape import SHAPE_MODEL
 from .slices import SLICE_MODEL
+from .wing import TRAVEL_FEED
 from .wing import (TABLE_CLEARANCE, TABLE_REST_CLEARANCE, WING_MODEL, Point, WingError, WingPath, _w, job_line)
 
 APPROACH = 5.0          # mm behind the block face where the wire travels between parts
@@ -275,11 +276,11 @@ def emit(nest: Nest, feed: float, wire: int, warmup: float) -> str:
         a1, a2 = pl.approach
         out.append(f"; --- {pl.name}")
         if first:
-            out.append(f"G0 Y{a1[1]:.3f} V{a2[1]:.3f} ; erst heben (Tisch!)")
-            out.append(f"G0 X{a1[0]:.3f} U{a2[0]:.3f} ; vor bis kurz hinter die Blockrueckseite")
+            out.append(f"G1 Y{a1[1]:.3f} V{a2[1]:.3f} F{TRAVEL_FEED:g} ; erst heben (Tisch!), nicht G0")
+            out.append(f"G1 X{a1[0]:.3f} U{a2[0]:.3f} F{TRAVEL_FEED:g} ; vor bis kurz hinter die Blockrueckseite")
             first = False
         else:
-            out.append(f"G0 {_w(a1, a2)} ; hinter der Blockrueckseite zum naechsten Teil")
+            out.append(f"G1 {_w(a1, a2)} F{TRAVEL_FEED:g} ; hinter der Blockrueckseite zum naechsten Teil")
         out.append("G93")
         prev = (a1, a2)
         contact = [(p.entry_root, p.entry_tip)] + [(p.root[0], p.tip[0])] + list(zip(p.root, p.tip))[1:] \
@@ -296,7 +297,7 @@ def emit(nest: Nest, feed: float, wire: int, warmup: float) -> str:
             prev = (pr, pt)
         out.append("G94")
     out += [f"G1 X0 U0 F{feed:g} ; zurueck ueber dem Tisch, Draht noch heiss, Schnittvorschub",
-           "M5 ; Draht aus, erst bei X0/U0", "G0 Y0 V0 ; dann senken", "M2"]
+           "M5 ; Draht aus, erst bei X0/U0", f"G1 Y0 V0 F{TRAVEL_FEED:g} ; dann senken", "M2"]
     nest.notes.append(f"Schnittzeit ca. {total_min:.1f} min")
     mb = nest.min_block
     out.insert(1, job_line((mb[2], mb[3], mb[4]), nest.block[0], nest.table_y, machine_root_tower(nest), nest.block_s[0],

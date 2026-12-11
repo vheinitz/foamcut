@@ -342,13 +342,24 @@ def test_dihedral_is_reported_not_cut():
 
 def test_rapids_lift_before_moving_over_the_table():
     code, path = generate(spec(), machine(kerf=0.0), AIRFOILS)
-    g0 = [l for l in code.splitlines() if l.startswith("G0 ")]
-    assert g0[0].startswith("G0 Y") and "X" not in g0[0].split(";")[0]
-    assert g0[1].startswith("G0 X") and "Y" not in g0[1].split(";")[0]
-    assert g0[-1].startswith("G0 Y0 V0")
+    travel = [l for l in code.splitlines() if l.startswith("G1 ") and ("heben" in l or "vor zur" in l or "senken" in l)]
+    assert travel[0].startswith("G1 Y") and "X" not in travel[0].split(";")[0]
+    assert travel[1].startswith("G1 X") and "Y" not in travel[1].split(";")[0]
+    assert travel[-1].startswith("G1 Y0 V0")
     tail = [l.split(";")[0].strip() for l in code.splitlines() if l.split(";")[0].strip()][-4:]
     # back at cut feed with the wire still hot, off only once the carriages are at X0/U0
-    assert tail == ["G1 X0 U0 F300", "M5", "G0 Y0 V0", "M2"]
+    assert tail[:2] == ["G1 X0 U0 F300", "M5"] and tail[2].startswith("G1 Y0 V0 F") and tail[3] == "M2"
+
+
+def test_no_rapids_travel_is_capped_at_500():
+    # 2026-12-11: the G0 lift at 600 mm/min stalled the rear vertical axis
+    m = machine(kerf=0.0)
+    m.max_rate = {a: 600.0 for a in "XYUV"}
+    code, _ = generate(spec(), m, AIRFOILS)
+    assert not [l for l in code.splitlines() if l.startswith("G0")]
+    for l in code.splitlines():
+        if l.startswith("G1 ") and ";" in l:
+            assert float(l.split(";")[0].split("F")[-1]) <= 500.0
 
 
 def test_extrapolation_is_linear_in_span():
@@ -375,7 +386,7 @@ def test_generated_gcode_is_valid_and_one_pass():
     assert sum(1 for l in lines if l.startswith("G93")) == 1
     assert lines[-1] == "M2"
     # ends where it entered: the exit move returns to the entry point
-    g1 = [l for l in lines if l.startswith("G1 ")][:-1]       # the last G1 is the hot retreat to X0/U0
+    g1 = [l for l in lines if l.startswith("G1 ") and ";" not in l]   # cut moves; travel and retreat carry a comment
     assert g1[-1].split(" F")[0][3:] == " ".join(
         f"{a}{v:.3f}" for a, v in zip(AXES_ORDER, (path.entry_t1[0], path.entry_t1[1],
                                                   path.entry_t2[0], path.entry_t2[1])))
@@ -387,7 +398,7 @@ AXES_ORDER = ("X", "Y", "U", "V")
 def test_feed_is_inverse_time_of_the_faster_plane():
     s = spec()
     code, path = generate(s, machine(kerf=0.0, cut_feed=200.0), AIRFOILS)
-    first = [l for l in code.splitlines() if l.startswith("G1 ")][0]
+    first = [l for l in code.splitlines() if l.startswith("G1 ") and ";" not in l][0]   # first cut move
     f = float(first.split("F")[-1])
     seg = max(math.dist(path.entry_root, path.root[0]), math.dist(path.entry_tip, path.tip[0]))
     assert f == pytest.approx(200.0 / seg, rel=1e-3)
