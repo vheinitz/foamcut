@@ -715,6 +715,18 @@ def cmd_bounce(args) -> int:
         link.close()
 
 
+def cmd_logcheck(args) -> int:
+    """Replay a program run from the GUI log against G-code and settings."""
+    from . import logcheck
+    log = Path(args.log) if args.log else max(Path("logs").glob("gui-*.log"), default=None,
+                                              key=lambda p: p.stat().st_mtime)
+    if log is None or not log.exists():
+        print("error: kein Log gefunden (logs/gui-*.log)", file=sys.stderr)
+        return 2
+    print(logcheck.main(log, Path(args.machine), Path(args.gcode) if args.gcode else None, args.run))
+    return 0
+
+
 def cmd_testcut(args) -> int:
     """Test body program and its 1:1 templates (Inbox #15)."""
     import subprocess
@@ -975,6 +987,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = sub.add_parser("console", help="interactive command console")
     c.set_defaults(func=cmd_console)
+
+    c = sub.add_parser("logcheck", help="Programmlauf aus dem GUI-Log gegen G-Code und Settings pruefen")
+    c.add_argument("log", nargs="?", help="Logdatei (Vorgabe: neuestes logs/gui-*.log)")
+    c.add_argument("--gcode", help="G-Code-Datei (Vorgabe: die Kopie, die die GUI beim Start ablegt)")
+    c.add_argument("--run", type=int, default=-1, help="welcher Lauf im Log, 1 = erster, -1 = letzter")
+    c.set_defaults(func=cmd_logcheck)
 
     c = sub.add_parser("testcut", help="Testschnitt durch einen U-Testkoerper, mit 1:1-Schablonen als PDF")
     c.add_argument("-o", "--out", help="G-Code-Datei (Vorgabe: testschnitt_....nc)")

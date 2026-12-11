@@ -160,7 +160,16 @@ class MainWindow(QMainWindow):
             self.log(f"! Endschalter {self.last_pn} ausgelöst - Achse erst vom Schalter wegfahren")
             self.program_page.on_finished(False); return
         self.streaming = True
+        self.logfile.program(self.program_page.name, lines)
+        self.logfile.write("machine.json " + self.machine_summary())
         self.worker.submit("stream", lines); self.log(f"> Start {self.program_page.name}")
+
+    def machine_summary(self) -> str:
+        m, h = self.machine, self.machine.homing
+        ax = lambda d: ",".join(f"{a}{d[a]:g}" for a in AXES)
+        return (f"steps {ax(m.steps_per_mm)} invert {ax({a: int(m.invert_dir[a]) for a in AXES})} "
+                f"home_mpos {ax(h.home_mpos) if h.home_mpos else '-'} offset {ax(h.offset_mm)} pulloff {h.pulloff:g} "
+                f"gap {m.tower_gap_mm:g} kerf {m.kerf_mm:g}")
 
     def stop_program(self):
         if self.worker:
@@ -198,6 +207,9 @@ class MainWindow(QMainWindow):
                 self.program_page.on_status(self.model.wpos, payload.get("state", ""))
             elif kind == "offset":
                 self.wco.update(payload)
+                self.logfile.offset(payload)
+            elif kind == "settings":
+                self.logfile.settings(payload)
             elif kind in ("reply", ):
                 for l in payload:
                     self.log(f"< {l}")

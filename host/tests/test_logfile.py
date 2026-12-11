@@ -15,12 +15,26 @@ def test_lines_are_stamped_and_appended(tmp_path):
     assert text[0][8:12] == ".250"
 
 
-def test_status_logs_state_changes_only(tmp_path):
+def test_idle_is_logged_on_change_only_but_every_report_while_moving(tmp_path):
     log = SessionLog(tmp_path, clock=_clock)
-    st = {"state": "Run", "mpos": {"X": 1.0, "Y": 2.0}}
-    log.status(st); log.status(st); log.status({"state": "Hold", "mpos": {"X": 1.5}, "pn": "V"})
+    idle = {"state": "Idle", "mpos": {"X": 0.0}}
+    log.status(idle); log.status(idle)
+    log.status({"state": "Run", "mpos": {"X": 1.0, "Y": 2.0}, "feed": 150.0})
+    log.status({"state": "Run", "mpos": {"X": 1.5, "Y": 2.0}, "feed": 150.0})
+    log.status({"state": "Hold:0", "mpos": {"X": 1.5}, "pn": "V"})
     lines = log.path().read_text().splitlines()
-    assert len(lines) == 2 and "= Run  MPos X1.000 Y2.000" in lines[0] and "Pn:V" in lines[1]
+    assert len(lines) == 4
+    assert "= Run  MPos X1.000 Y2.000 F150" in lines[1] and "Pn:V" in lines[3]
+
+
+def test_settings_offset_and_a_copy_of_the_program(tmp_path):
+    log = SessionLog(tmp_path, clock=_clock)
+    log.settings({101: 1600.0, 100: 200.0})
+    log.offset({"X": -218.0, "Y": -120.0})
+    copy = log.program("rippe 1.nc", ["G21", "G0 Y5 V5"])
+    text = log.path().read_text()
+    assert "$$ $100=200 $101=1600" in text and "G54 X-218.000 Y-120.000" in text
+    assert copy.read_text() == "G21\nG0 Y5 V5\n" and str(copy) in text
 
 
 def test_program_lines_carry_their_number(tmp_path):

@@ -196,6 +196,10 @@ class GrblWorker(threading.Thread):
                     fixed += 1
             if fixed:
                 self.events.put(("error", f"{fixed} Settings auf dem Board wichen ab - wiederhergestellt"))
+                current = g.settings()
+            # what the board really runs with, for the log: a run is only
+            # explainable together with the $100.. it was stepped with
+            self.events.put(("settings", current))
         except (GrblError, GrblAlarm, TimeoutError) as e:
             self.events.put(("error", f"Settings: {e}"))
 
